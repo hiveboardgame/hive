@@ -331,6 +331,15 @@ impl HivegroundInteraction {
             .with(|capabilities| capabilities.inspect_stacks)
     }
 
+    pub fn other_inspected_position(&self, position: Position) -> Option<Position> {
+        if !self.can_inspect_stacks() {
+            return None;
+        }
+        self.expanded_stack
+            .get()
+            .filter(|expanded| *expanded != position)
+    }
+
     pub fn is_viewport_pan_allowed(&self) -> bool {
         self.expanded_stack.with_untracked(Option::is_none)
             && self.drag.drag.with_untracked(Option::is_none)
@@ -391,6 +400,25 @@ mod tests {
 
     fn piece(piece: &str) -> Piece {
         piece.parse().expect("test piece parses")
+    }
+
+    #[test]
+    fn the_inspected_position_is_reported_to_its_neighbours_until_collapsed() {
+        let owner = Owner::new();
+        owner.set();
+        let (interaction, _) = recording_interaction();
+        let inspected = Position::new(1, 1);
+        let neighbour = Position::new(2, 1);
+
+        assert_eq!(interaction.other_inspected_position(neighbour), None);
+        interaction.expand_stack(inspected);
+        assert_eq!(
+            interaction.other_inspected_position(neighbour),
+            Some(inspected)
+        );
+        assert_eq!(interaction.other_inspected_position(inspected), None);
+        interaction.collapse_stack();
+        assert_eq!(interaction.other_inspected_position(neighbour), None);
     }
 
     fn recording_interaction() -> (HivegroundInteraction, Arc<Mutex<Vec<HivegroundAction>>>) {

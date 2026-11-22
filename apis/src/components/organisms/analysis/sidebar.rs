@@ -1,7 +1,7 @@
 use crate::{
     components::organisms::{
         analysis::{AnalysisHistoryControls, History, OpeningExplorer},
-        reserve::{Alignment, Reserve},
+        reserve::{Alignment, Reserve, COMPACT_DOUBLE_ROW_RESERVE_VIEWBOX},
     },
     hiveground::HivegroundInteraction,
     i18n::*,
@@ -75,14 +75,14 @@ pub fn AnalysisSidebar(
                             <Reserve
                                 alignment=Alignment::DoubleRow
                                 color=Color::Black
-                                viewbox_str="-32 -40 250 120"
+                                viewbox_str=COMPACT_DOUBLE_ROW_RESERVE_VIEWBOX
                                 interaction
                                 history_board
                             />
                             <Reserve
                                 alignment=Alignment::DoubleRow
                                 color=Color::White
-                                viewbox_str="-32 -40 250 120"
+                                viewbox_str=COMPACT_DOUBLE_ROW_RESERVE_VIEWBOX
                                 interaction
                                 history_board
                             />
