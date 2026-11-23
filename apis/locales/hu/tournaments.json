@@ -238,7 +238,6 @@
         "search_placeholder": "Versenyek keresése név alapján",
         "loading": "Versenyek betöltése…",
         "error": "Hiba a versenyek betöltésekor",
-        "mine": "Saját",
         "all_formats": "Minden formátum",
         "both": "Mindkettő",
         "live": "Élő",
@@ -246,10 +245,9 @@
         "tournament_pagination": "Versenyoldalak",
         "showing_start_end_of_total_tournaments": "{{start}}–{{end}} / {{total}} verseny",
         "page_page_of_pages": "{{page}}. / {{pages}} oldal",
-        "no_joined_tournaments": "Nincs csatlakozott verseny",
         "no_tournaments_you_organize": "Nem szervezel versenyt",
         "no_pending_invitations": "Nincs függő meghívó",
-        "no_tournament_history": "Nincs versenyelőzmény"
+        "organize": "Szervezés"
     },
     "admin": {
         "invite_placeholder": "Játékos meghívása",
@@ -830,7 +828,7 @@
         "decided_nodes_of_total_nodes_matches": "{{decided_nodes}} / {{total_nodes}} mérkőzés",
         "decline_invitation_to_value1": "Meghívó elutasítása: {{value1}}",
         "awaiting_start": "Kezdésre vár",
-        "organizer_starts": "Szervező indítja",
+        "organizer_starts": "Akkor indul, amikor a szervező elindítja",
         "between_rounds": "Fordulók között",
         "completed": "Befejezett",
         "humans_only": "Csak emberek",
@@ -838,6 +836,15 @@
         "review_invitation": "Meghívó áttekintése",
         "one_day": "1 nap",
         "duration_per_move": "{{duration}}/lépés",
-        "duration_per_side": "{{duration}}/játékos"
+        "duration_per_side": "{{duration}}/játékos",
+        "starts_value1": "Kezdés: {{value1}}",
+        "starts_today_value1": "Kezdés: ma, {{value1}}",
+        "you_have_joined": "Csatlakoztál",
+        "you_are_invited": "Meghívást kaptál"
+    },
+    "menu": {
+        "browse": "Böngészés",
+        "mine": "Saját",
+        "create": "Létrehozás"
     }
 }

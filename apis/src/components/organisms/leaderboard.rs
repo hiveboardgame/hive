@@ -64,19 +64,19 @@ pub fn Leaderboard(speed: GameSpeed, kind: LeaderboardKind) -> impl IntoView {
                             let users = StoredValue::new(users);
                             Either::Right(
                                 view! {
-                                    <section class="ui-panel w-full max-w-xs">
-                                        <div class="ui-panel-header py-2">
-                                            <div class="flex min-w-0 items-center gap-2">
+                                    <section class="w-full max-w-xs ui-panel">
+                                        <div class="py-2 ui-panel-header">
+                                            <div class="flex gap-2 items-center min-w-0">
                                                 <Icon
                                                     icon=icon_for_speed(speed())
                                                     attr:class="size-4 flex-shrink-0 text-pillbug-teal"
                                                 />
-                                                <h2 class="truncate text-sm font-bold text-gray-900 dark:text-gray-100">
+                                                <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 truncate">
                                                     {move || game_speed_label(i18n, speed())}
                                                 </h2>
                                             </div>
                                         </div>
-                                        <div class="ui-panel-body p-2">
+                                        <div class="p-2 ui-panel-body">
                                             <Show
                                                 when=move || !is_empty || show_unranked_placeholder
                                                 fallback=move || {
@@ -92,14 +92,14 @@ pub fn Leaderboard(speed: GameSpeed, kind: LeaderboardKind) -> impl IntoView {
                                                     <For
                                                         each=move || users.get_value()
 
-                                                        key=|(_,user)| user.uid
-                                                        let:((rank,user))
+                                                        key=|(_, user)| user.uid
+                                                        let:((rank, user))
                                                     >
-                                                        <div class="flex items-center gap-2">
-                                                            <span class="w-6 text-right text-xs font-semibold text-gray-500 dark:text-gray-400">
+                                                        <div class="flex gap-2 items-center">
+                                                            <span class="w-6 text-xs font-semibold text-right text-gray-500 dark:text-gray-400">
                                                                 {rank}
                                                             </span>
-                                                            <div class="min-w-0 flex-1">
+                                                            <div class="flex-1 min-w-0">
                                                                 <UserRow
                                                                     actions=vec![UserAction::Challenge]
                                                                     user
@@ -109,9 +109,9 @@ pub fn Leaderboard(speed: GameSpeed, kind: LeaderboardKind) -> impl IntoView {
                                                         </div>
                                                     </For>
                                                     <Show when=move || show_unranked_placeholder>
-                                                        <div class="flex items-center gap-2">
-                                                            <span class="w-6 text-right text-xs font-semibold text-gray-500 dark:text-gray-400"></span>
-                                                            <div class="flex h-10 min-w-0 flex-1 items-center rounded px-3 py-1 text-xs font-semibold text-gray-500 ui-dense-table-row dark:text-gray-400">
+                                                        <div class="flex gap-2 items-center">
+                                                            <span class="w-6 text-xs font-semibold text-right text-gray-500 dark:text-gray-400"></span>
+                                                            <div class="flex flex-1 items-center py-1 px-3 min-w-0 h-10 text-xs font-semibold text-gray-500 rounded dark:text-gray-400 ui-dense-table-row">
                                                                 {move || t_string!(i18n, home.not_ranked_yet)}
                                                             </div>
                                                         </div>

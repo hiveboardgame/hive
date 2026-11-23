@@ -45,5 +45,28 @@
         "none": "Nincs zászló",
         "credits": "Zászlógrafikák: Twemoji",
         "invalid": "Válassz egy támogatott zászlót."
+    },
+    "tournaments": {
+        "current": "Jelenlegi",
+        "none": "Még nincsenek versenyek",
+        "no_current": "Nincs jelenlegi verseny",
+        "no_upcoming": "Nincs közelgő verseny",
+        "no_past": "Nincs korábbi verseny",
+        "manage_organizing": "A szervezett versenyeid kezelése",
+        "rank_of_total": "{{rank}}. hely / {{total}}",
+        "invited_to_name": "Meghívást kaptál ide: {{name}}",
+        "pending_invitations_one": "{{count}} függő versenymeghívásod van",
+        "pending_invitations_other": "{{count}} függő versenymeghívásod van",
+        "played": "Játszott",
+        "organized": "Szervezett",
+        "show_all": "Mind a(z) {{total}} megjelenítése",
+        "show_fewer": "Kevesebb megjelenítése"
+    },
+    "games": {
+        "no_pending": "Nincs függő játszma",
+        "no_playing": "Nincs folyamatban lévő játszma",
+        "no_finished": "Nincs befejezett játszma",
+        "no_filter_match": "Nincs a szűrőknek megfelelő játszma",
+        "error": "Hiba a játszmák betöltésekor"
     }
 }

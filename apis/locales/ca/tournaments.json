@@ -238,7 +238,6 @@
         "search_placeholder": "Cerca tornejos pel nom",
         "loading": "S'estan carregant els tornejos…",
         "error": "Error en carregar els tornejos",
-        "mine": "Els meus",
         "all_formats": "Tots els formats",
         "both": "Tots dos",
         "live": "En directe",
@@ -246,10 +245,9 @@
         "tournament_pagination": "Paginació de tornejos",
         "showing_start_end_of_total_tournaments": "Mostrant {{start}}–{{end}} de {{total}} tornejos",
         "page_page_of_pages": "Pàgina {{page}} de {{pages}}",
-        "no_joined_tournaments": "No estàs inscrit a cap torneig",
         "no_tournaments_you_organize": "No organitzes cap torneig",
         "no_pending_invitations": "Cap invitació pendent",
-        "no_tournament_history": "Cap historial de tornejos"
+        "organize": "Organitza"
     },
     "admin": {
         "invite_placeholder": "Convida un jugador",
@@ -842,7 +840,7 @@
         "decided_nodes_of_total_nodes_matches": "{{decided_nodes}} de {{total_nodes}} enfrontaments",
         "decline_invitation_to_value1": "Rebutja la invitació a {{value1}}",
         "awaiting_start": "Esperant l'inici",
-        "organizer_starts": "L'organitzador l'inicia",
+        "organizer_starts": "Comença quan l'organitzador l'iniciï",
         "between_rounds": "Entre rondes",
         "completed": "Completat",
         "humans_only": "Només humans",
@@ -850,6 +848,15 @@
         "review_invitation": "Revisa la invitació",
         "one_day": "1 dia",
         "duration_per_move": "{{duration}}/moviment",
-        "duration_per_side": "{{duration}}/bàndol"
+        "duration_per_side": "{{duration}}/bàndol",
+        "starts_value1": "Comença {{value1}}",
+        "starts_today_value1": "Comença avui a les {{value1}}",
+        "you_have_joined": "T'has unit",
+        "you_are_invited": "Estàs convidat"
+    },
+    "menu": {
+        "browse": "Explora",
+        "mine": "Els meus",
+        "create": "Crea"
     }
 }

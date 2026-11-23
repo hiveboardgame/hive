@@ -45,5 +45,28 @@
         "none": "Keine Flagge",
         "credits": "Flaggengrafiken von Twemoji",
         "invalid": "Wähle eine unterstützte Flagge."
+    },
+    "tournaments": {
+        "current": "Aktuell",
+        "none": "Noch keine Turniere",
+        "no_current": "Keine aktuellen Turniere",
+        "no_upcoming": "Keine kommenden Turniere",
+        "no_past": "Keine vergangenen Turniere",
+        "manage_organizing": "Von dir organisierte Turniere verwalten",
+        "rank_of_total": "Platz {{rank}} von {{total}}",
+        "invited_to_name": "Du bist zu {{name}} eingeladen",
+        "pending_invitations_one": "Du hast {{count}} offene Turniereinladung",
+        "pending_invitations_other": "Du hast {{count}} offene Turniereinladungen",
+        "played": "Gespielt",
+        "organized": "Organisiert",
+        "show_all": "Alle {{total}} anzeigen",
+        "show_fewer": "Weniger anzeigen"
+    },
+    "games": {
+        "no_pending": "Keine ausstehenden Partien",
+        "no_playing": "Keine laufenden Partien",
+        "no_finished": "Keine beendeten Partien",
+        "no_filter_match": "Keine Partien passen zu diesen Filtern",
+        "error": "Fehler beim Laden der Partien"
     }
 }

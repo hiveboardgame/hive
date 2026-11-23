@@ -183,13 +183,15 @@ pub fn GamesFilter(username: String, ctx: GamesSearchContext) -> impl IntoView {
     });
 
     view! {
-        <div class="relative">
+        <div class="lg:relative">
             <details node_ref=dropdown_ref>
-                <summary class="py-1 px-3 ml-0.5 text-sm cursor-pointer ui-button ui-button-secondary ui-button-md max-w-fit [&::-webkit-details-marker]:hidden">
+                <summary class="inline-flex gap-2 items-center px-3 text-sm font-bold leading-tight list-none text-gray-800 rounded-r cursor-pointer dark:text-gray-100 min-h-10 bg-even-light [&::-webkit-details-marker]:hidden sm:min-h-7 dark:bg-surface-raised dark:hover:bg-pillbug-teal/15 hover:bg-blue-light/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-pillbug-teal">
                     <Icon icon=icondata_lu::LuSlidersHorizontal attr:class="size-4" />
-                    <span>{move || t_string!(i18n, common.filters)}</span>
+                    <span class="sr-only sm:not-sr-only">
+                        {move || t_string!(i18n, common.filters)}
+                    </span>
                 </summary>
-                <DropdownPanel class="absolute right-0 top-full z-40 p-2 mt-1 max-w-screen-sm lg:p-0 lg:mt-2 lg:max-w-none w-[90vw] lg:w-[31rem]">
+                <DropdownPanel class="absolute left-1/2 z-40 p-2 mt-1 max-w-screen-sm -translate-x-1/2 lg:right-0 lg:left-auto lg:top-full lg:p-0 lg:mt-2 lg:max-w-none lg:translate-x-0 w-[90vw] lg:w-[31rem]">
                     <ActiveFiltersDisplay ctx current_tab i18n />
 
                     <div class="space-y-2 lg:flex lg:space-y-0">

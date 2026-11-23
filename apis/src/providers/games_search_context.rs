@@ -39,6 +39,23 @@ pub struct FilterState {
     pub exclude_bots: bool,
 }
 
+impl FilterState {
+    pub fn same_selection(&self, other: &Self) -> bool {
+        let sorted = |speeds: &[GameSpeed]| {
+            let mut speeds = speeds.to_vec();
+            speeds.sort();
+            speeds
+        };
+        Self {
+            speeds: sorted(&self.speeds),
+            ..self.clone()
+        } == Self {
+            speeds: sorted(&other.speeds),
+            ..other.clone()
+        }
+    }
+}
+
 impl Default for FilterState {
     fn default() -> Self {
         Self {
@@ -243,6 +260,15 @@ pub fn provide_games_search_context(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn same_selection_ignores_speed_order() {
+        let mut reordered = FilterState::default();
+        reordered.speeds.rotate_left(1);
+        assert!(reordered.same_selection(&FilterState::default()));
+        reordered.speeds.pop();
+        assert!(!reordered.same_selection(&FilterState::default()));
+    }
 
     #[test]
     fn saved_default_only_initializes_finished_profile_filters() {

@@ -238,7 +238,6 @@
         "search_placeholder": "Caută turnee după nume",
         "loading": "Se încarcă turneele…",
         "error": "Eroare la încărcarea turneelor",
-        "mine": "Ale mele",
         "all_formats": "Toate formatele",
         "both": "Ambele",
         "live": "Live",
@@ -246,10 +245,9 @@
         "tournament_pagination": "Paginile turneelor",
         "showing_start_end_of_total_tournaments": "Turneele {{start}}–{{end}} din {{total}}",
         "page_page_of_pages": "Pagina {{page}} din {{pages}}",
-        "no_joined_tournaments": "Niciun turneu la care ești înscris",
         "no_tournaments_you_organize": "Niciun turneu organizat de tine",
         "no_pending_invitations": "Nicio invitație în așteptare",
-        "no_tournament_history": "Niciun istoric de turnee"
+        "organize": "Organizează"
     },
     "admin": {
         "invite_placeholder": "Invită un jucător",
@@ -842,7 +840,7 @@
         "decided_nodes_of_total_nodes_matches": "{{decided_nodes}} din {{total_nodes}} meciuri",
         "decline_invitation_to_value1": "Refuză invitația la {{value1}}",
         "awaiting_start": "Se așteaptă pornirea",
-        "organizer_starts": "Pornește organizatorul",
+        "organizer_starts": "Începe când îl pornește organizatorul",
         "between_rounds": "Între runde",
         "completed": "Încheiat",
         "humans_only": "Doar oameni",
@@ -850,6 +848,15 @@
         "review_invitation": "Vezi invitația",
         "one_day": "1 zi",
         "duration_per_move": "{{duration}}/mutare",
-        "duration_per_side": "{{duration}}/jucător"
+        "duration_per_side": "{{duration}}/jucător",
+        "starts_value1": "Începe {{value1}}",
+        "starts_today_value1": "Începe azi la {{value1}}",
+        "you_have_joined": "Te-ai alăturat",
+        "you_are_invited": "Ești invitat"
+    },
+    "menu": {
+        "browse": "Răsfoiește",
+        "mine": "Ale mele",
+        "create": "Creează"
     }
 }

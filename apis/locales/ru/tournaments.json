@@ -238,7 +238,6 @@
         "search_placeholder": "Поиск турниров по названию",
         "loading": "Загрузка турниров…",
         "error": "Ошибка загрузки турниров",
-        "mine": "Мои",
         "all_formats": "Все форматы",
         "both": "Оба",
         "live": "Сейчас",
@@ -246,10 +245,9 @@
         "tournament_pagination": "Страницы турниров",
         "showing_start_end_of_total_tournaments": "Турниры {{start}}–{{end}} из {{total}}",
         "page_page_of_pages": "Страница {{page}} из {{pages}}",
-        "no_joined_tournaments": "Вы не участвуете в турнирах",
         "no_tournaments_you_organize": "Вы не организуете турниры",
         "no_pending_invitations": "Нет ожидающих приглашений",
-        "no_tournament_history": "Нет истории турниров"
+        "organize": "Организация"
     },
     "admin": {
         "invite_placeholder": "Пригласить игрока",
@@ -854,7 +852,7 @@
         "decided_nodes_of_total_nodes_matches": "Матчей: {{decided_nodes}} из {{total_nodes}}",
         "decline_invitation_to_value1": "Отклонить приглашение в {{value1}}",
         "awaiting_start": "Ожидание начала",
-        "organizer_starts": "Запускает организатор",
+        "organizer_starts": "Начнётся, когда организатор запустит его",
         "between_rounds": "Между турами",
         "completed": "Завершён",
         "humans_only": "Только люди",
@@ -862,6 +860,15 @@
         "review_invitation": "Открыть приглашение",
         "one_day": "1 день",
         "duration_per_move": "{{duration}}/ход",
-        "duration_per_side": "{{duration}}/сторона"
+        "duration_per_side": "{{duration}}/сторона",
+        "starts_value1": "Начало {{value1}}",
+        "starts_today_value1": "Начало сегодня в {{value1}}",
+        "you_have_joined": "Вы присоединились",
+        "you_are_invited": "Вас пригласили"
+    },
+    "menu": {
+        "browse": "Обзор",
+        "mine": "Мои",
+        "create": "Создать"
     }
 }

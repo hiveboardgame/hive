@@ -44,5 +44,28 @@
         "none": "Aucun drapeau",
         "credits": "Drapeaux de Twemoji",
         "invalid": "Choisissez un drapeau pris en charge."
+    },
+    "tournaments": {
+        "current": "En cours",
+        "none": "Aucun tournoi pour le moment",
+        "no_current": "Aucun tournoi en cours",
+        "no_upcoming": "Aucun tournoi à venir",
+        "no_past": "Aucun tournoi passé",
+        "manage_organizing": "Gérer les tournois que vous organisez",
+        "rank_of_total": "Rang {{rank}} sur {{total}}",
+        "invited_to_name": "Vous êtes invité à {{name}}",
+        "pending_invitations_one": "Vous avez {{count}} invitation à un tournoi en attente",
+        "pending_invitations_other": "Vous avez {{count}} invitations à un tournoi en attente",
+        "played": "Joué",
+        "organized": "Organisé",
+        "show_all": "Tout afficher ({{total}})",
+        "show_fewer": "Afficher moins"
+    },
+    "games": {
+        "no_pending": "Aucune partie en attente",
+        "no_playing": "Aucune partie en cours",
+        "no_finished": "Aucune partie terminée",
+        "no_filter_match": "Aucune partie ne correspond à ces filtres",
+        "error": "Erreur lors du chargement des parties"
     }
 }

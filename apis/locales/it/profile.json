@@ -45,5 +45,28 @@
         "none": "Nessuna bandiera",
         "credits": "Bandiere di Twemoji",
         "invalid": "Scegli una bandiera supportata."
+    },
+    "tournaments": {
+        "current": "Attuali",
+        "none": "Ancora nessun torneo",
+        "no_current": "Nessun torneo attuale",
+        "no_upcoming": "Nessun torneo in arrivo",
+        "no_past": "Nessun torneo passato",
+        "manage_organizing": "Gestisci i tornei che organizzi",
+        "rank_of_total": "Posto {{rank}} su {{total}}",
+        "invited_to_name": "Sei invitato a {{name}}",
+        "pending_invitations_one": "Hai {{count}} invito a un torneo in attesa",
+        "pending_invitations_other": "Hai {{count}} inviti a tornei in attesa",
+        "played": "Giocato",
+        "organized": "Organizzato",
+        "show_all": "Mostra tutti i {{total}}",
+        "show_fewer": "Mostra meno"
+    },
+    "games": {
+        "no_pending": "Nessuna partita in attesa",
+        "no_playing": "Nessuna partita in corso",
+        "no_finished": "Nessuna partita conclusa",
+        "no_filter_match": "Nessuna partita corrisponde a questi filtri",
+        "error": "Errore nel caricamento delle partite"
     }
 }
