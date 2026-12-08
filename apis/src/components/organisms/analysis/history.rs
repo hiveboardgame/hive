@@ -9,7 +9,7 @@ use crate::{
                 LoadHop,
                 LoadTree,
             },
-            reserve::{Alignment, Reserve},
+            reserve::{Alignment, Reserve, COMPACT_DOUBLE_ROW_RESERVE_VIEWBOX},
         },
     },
     hiveground::HivegroundInteraction,
@@ -115,7 +115,7 @@ pub fn History(
     let game_state = expect_context::<GameStateStore>();
     let hop = Memo::new(move |_| game_state.state().with(state_hop));
 
-    let viewbox_str = "-32 -40 250 120";
+    let viewbox_str = COMPACT_DOUBLE_ROW_RESERVE_VIEWBOX;
     view! {
         <div class="flex flex-col gap-3 min-h-0 size-full">
             <Show when=move || !mobile>

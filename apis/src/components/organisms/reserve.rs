@@ -26,6 +26,11 @@ use leptos::prelude::*;
 pub use crate::hiveground::ReserveLayout as Alignment;
 
 pub const MOBILE_RESERVE_VIEWBOX: &str = "-42 -52 438 96";
+const SINGLE_ROW_RESERVE_VIEWBOX: &str = "-43 -55 453 100";
+const DOUBLE_ROW_RESERVE_VIEWBOX: &str = "-38 -55 256 180";
+pub const COMPACT_DOUBLE_ROW_RESERVE_VIEWBOX: &str = "-38 -44 256 124";
+
+pub const SINGLE_ROW_BADGE_SCALE: f32 = 1.6;
 
 #[component]
 pub fn Reserve(
@@ -43,21 +48,26 @@ pub fn Reserve(
     let auth_context = expect_context::<AuthContext>();
     let config = expect_context::<Config>().0;
     let tile_opts = Signal::derive(move || config().tile);
+    let show_count = expect_context::<Config>().show_reserve_counts();
     let paint = Memo::new(move |_| tile_opts.with(HivegroundPaint::new));
     let (default_viewbox_str, viewbox_styles) = match alignment {
         Alignment::SingleRow => (
-            "-40 -55 450 100",
+            SINGLE_ROW_RESERVE_VIEWBOX,
             "inline h-full max-h-[inherit] w-fit max-w-full",
         ),
         Alignment::DoubleRow => {
             if let Some(viewbox_str) = viewbox_str {
                 (viewbox_str, "")
             } else {
-                ("-32 -55 250 180", "p-1")
+                (DOUBLE_ROW_RESERVE_VIEWBOX, "p-1")
             }
         }
     };
     let viewbox_str = viewbox_str.unwrap_or(default_viewbox_str);
+    let badge_scale = match alignment {
+        Alignment::SingleRow => SINGLE_ROW_BADGE_SCALE,
+        Alignment::DoubleRow => 1.0,
+    };
     let board_view = game_state.board_view();
     let move_info = game_state.move_info();
     let state = game_state.state();
@@ -133,7 +143,7 @@ pub fn Reserve(
                 viewBox=viewbox_str
                 xmlns="http://www.w3.org/2000/svg"
             >
-                <HivegroundStacks model=stacked_pieces paint interaction />
+                <HivegroundStacks model=stacked_pieces paint interaction show_count badge_scale />
             </svg>
         </Show>
     }
@@ -162,5 +172,74 @@ pub fn ReserveContent(
             <AnnotationToggle />
         </div>
         <Reserve color=bottom_color alignment=Alignment::DoubleRow interaction history_board />
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        common::{MoveInfo, SvgPos},
+        components::molecules::hiveground_stack::{
+            BADGE_HALF_EXTENT,
+            BADGE_OFFSET_X,
+            BADGE_OFFSET_Y,
+        },
+        hiveground::{ReserveInteractivity, ReserveRenderOptions},
+    };
+    use hive_lib::{GameType, State};
+
+    #[test]
+    fn full_reserve_badges_fit_every_reserve_window() {
+        let windows = [
+            (Alignment::SingleRow, SINGLE_ROW_RESERVE_VIEWBOX),
+            (Alignment::SingleRow, MOBILE_RESERVE_VIEWBOX),
+            (Alignment::DoubleRow, DOUBLE_ROW_RESERVE_VIEWBOX),
+            (Alignment::DoubleRow, COMPACT_DOUBLE_ROW_RESERVE_VIEWBOX),
+        ];
+        let state = State::new(GameType::MLP, false);
+        for (alignment, viewbox) in windows {
+            let bounds = viewbox
+                .split(' ')
+                .map(|part| part.parse::<f32>().expect("viewbox number"))
+                .collect::<Vec<_>>();
+            let (left, top) = (bounds[0], bounds[1]);
+            let half_extent = BADGE_HALF_EXTENT
+                * match alignment {
+                    Alignment::SingleRow => SINGLE_ROW_BADGE_SCALE,
+                    Alignment::DoubleRow => 1.0,
+                };
+            let model = build_reserve_render_model(
+                &state,
+                &state.board,
+                &MoveInfo::new(),
+                ReserveRenderOptions {
+                    reserve_color: Color::White,
+                    alignment,
+                    interactivity: ReserveInteractivity {
+                        viewing_past_turn: false,
+                        status: GameStatus::InProgress,
+                        user_color: None,
+                        tournament: false,
+                        analysis: true,
+                    },
+                },
+            );
+            for stack in &model.stacks {
+                let level = stack
+                    .layers
+                    .iter()
+                    .map(|layer| layer.level)
+                    .max()
+                    .unwrap_or(0);
+                for three_d in [false, true] {
+                    let (x, y) = SvgPos::center_for_level(stack.position, level, three_d);
+                    let badge_left = x + BADGE_OFFSET_X - half_extent;
+                    let badge_top = y + BADGE_OFFSET_Y - half_extent;
+                    assert!(badge_left >= left, "{viewbox}: left {badge_left}");
+                    assert!(badge_top >= top, "{viewbox}: top {badge_top}");
+                }
+            }
+        }
     }
 }

@@ -1146,17 +1146,30 @@ fn drop_hex(
     if !(rect.left()..=rect.right()).contains(&x) || !(rect.top()..=rect.bottom()).contains(&y) {
         return None;
     }
-    let rendered_target = web_sys::window()
+    let hits = web_sys::window()
         .and_then(|window| window.document())
-        .and_then(|document| {
+        .map(|document| {
             document
                 .elements_from_point(x as f32, y as f32)
                 .iter()
                 .filter_map(|element| element.dyn_into::<Element>().ok())
                 .filter(|element| board.contains(Some(element)))
-                .find_map(|element| target_position(&element))
-        });
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let rendered_target = hits
+        .iter()
+        .find_map(target_position)
+        .or_else(|| hits.first().and_then(badge_hit_position));
     Some(rendered_target.unwrap_or_else(|| pointer_hex(svg, viewbox_signal, evt)))
+}
+
+// A badge overhangs the next hex, so a drop on its exposed part belongs to the badge's stack.
+fn badge_hit_position(element: &Element) -> Option<Position> {
+    let badge = element.closest("[data-hg-badge-hit]").ok().flatten()?;
+    let q = badge.get_attribute("data-hg-stack-q")?.parse().ok()?;
+    let r = badge.get_attribute("data-hg-stack-r")?.parse().ok()?;
+    Some(Position::new(q, r))
 }
 
 fn target_position(element: &Element) -> Option<Position> {
@@ -1218,7 +1231,7 @@ fn recover_offscreen_viewbox(
         .all_taken_positions()
         .map(|position| {
             let selector = format!(
-                "[data-hg-stack-q='{}'][data-hg-stack-r='{}']",
+                "[data-hg-stack-q='{}'][data-hg-stack-r='{}']:not([data-hg-badge-hit])",
                 position.q, position.r,
             );
             let stack = g.query_selector(&selector).ok()??;

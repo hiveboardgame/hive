@@ -9,6 +9,8 @@ pub enum ConfigFlag {
     Preselect,
     Premove,
     DragAndDrop,
+    StackHeight,
+    ReserveCounts,
 }
 
 impl ConfigFlag {
@@ -17,6 +19,8 @@ impl ConfigFlag {
             Self::Preselect => config.allow_preselect,
             Self::Premove => config.allow_premove,
             Self::DragAndDrop => config.drag_and_drop,
+            Self::StackHeight => config.show_stack_height,
+            Self::ReserveCounts => config.show_reserve_counts,
         }
     }
 
@@ -25,6 +29,8 @@ impl ConfigFlag {
             Self::Preselect => config.allow_preselect = enabled,
             Self::Premove => config.allow_premove = enabled,
             Self::DragAndDrop => config.drag_and_drop = enabled,
+            Self::StackHeight => config.show_stack_height = enabled,
+            Self::ReserveCounts => config.show_reserve_counts = enabled,
         }
     }
 }
