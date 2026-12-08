@@ -13,6 +13,7 @@ usage:
   hive-setup --refresh <name>           replace a worktree database using its saved template
   hive-setup --ls                       list instances
 
+<owner>:<branch> checks out <branch> from github.com/<owner>/hive (fork PR head).
 <branch> is used as-is if it exists locally or on origin; otherwise it is created from
 <ref> (default origin/main). Instance name = branch with everything but [a-z0-9-] as '-'.
 Templates must be named hive-template or hive-template-<name>.
@@ -125,8 +126,14 @@ share_local_files() {
 }
 
 cmd_new() {
-    local branch=$1 from=$2 seed=$3 name dir db test_db main port
+    local branch=$1 from=$2 seed=$3 name dir db test_db main port fork_owner=
     validate_template_name "$seed"
+    if [[ $branch == *:* ]]; then
+        fork_owner=${branch%%:*}
+        branch=${branch#*:}
+        [[ $fork_owner =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]] || die "invalid fork owner '$fork_owner'"
+        git check-ref-format --branch "$branch" > /dev/null 2>&1 || die "'$branch' is not a valid branch name"
+    fi
     name=$(sanitize_name "$branch")
     [ -n "$name" ] || die "branch name '$branch' sanitizes to nothing"
     [ "$name" != "$MAIN_NAME" ] || die "'$MAIN_NAME' is the main checkout"
@@ -160,7 +167,24 @@ cmd_new() {
     mkdir -p "$WT_ROOT"
     log "fetching origin"
     git -C "$main" fetch --quiet --prune origin
-    if git -C "$main" show-ref --verify --quiet "refs/heads/$branch"; then
+    if [ -n "$fork_owner" ]; then
+        local remote url
+        url="https://github.com/$fork_owner/hive.git"
+        remote=$(git -C "$main" remote -v | awk -v o="$(printf '%s' "$fork_owner" | tr '[:upper:]' '[:lower:]')" \
+            '$3 == "(fetch)" && tolower($2) ~ ("github\\.com[:/]" o "/hive(\\.git)?$") { print $1; exit }')
+        if [ -z "$remote" ]; then
+            remote=$(printf '%s' "$fork_owner" | tr '[:upper:]' '[:lower:]')
+            git -C "$main" remote get-url "$remote" > /dev/null 2>&1 && die "remote '$remote' exists but is not $url"
+            log "adding remote $remote ($url)"
+            git -C "$main" remote add "$remote" "$url"
+        fi
+        git -C "$main" show-ref --verify --quiet "refs/heads/$branch" && die "local branch $branch already exists; use hive-setup $branch"
+        log "fetching $branch from $remote"
+        git -C "$main" fetch --quiet "$remote" "+refs/heads/$branch:refs/remotes/$remote/$branch"
+        log "tracking $remote/$branch"
+        git -C "$main" worktree add --track -b "$branch" "$dir" "$remote/$branch"
+        created_branch=1
+    elif git -C "$main" show-ref --verify --quiet "refs/heads/$branch"; then
         log "using local branch $branch"
         git -C "$main" worktree add "$dir" "$branch"
     elif git -C "$main" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
