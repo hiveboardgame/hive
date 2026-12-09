@@ -238,7 +238,6 @@
         "search_placeholder": "Cerca tornei per nome",
         "loading": "Caricamento dei tornei…",
         "error": "Errore durante il caricamento dei tornei",
-        "mine": "I miei",
         "all_formats": "Tutti i formati",
         "both": "Entrambi",
         "live": "Dal vivo",
@@ -246,10 +245,9 @@
         "tournament_pagination": "Pagine dei tornei",
         "showing_start_end_of_total_tournaments": "Tornei {{start}}–{{end}} di {{total}}",
         "page_page_of_pages": "Pagina {{page}} di {{pages}}",
-        "no_joined_tournaments": "Nessun torneo a cui sei iscritto",
         "no_tournaments_you_organize": "Nessun torneo organizzato da te",
         "no_pending_invitations": "Nessun invito in attesa",
-        "no_tournament_history": "Nessuna cronologia tornei"
+        "organize": "Organizza"
     },
     "admin": {
         "invite_placeholder": "Invita un giocatore",
@@ -842,7 +840,7 @@
         "decided_nodes_of_total_nodes_matches": "{{decided_nodes}} incontri su {{total_nodes}}",
         "decline_invitation_to_value1": "Rifiuta invito a {{value1}}",
         "awaiting_start": "In attesa dell'inizio",
-        "organizer_starts": "Avvio dell'organizzatore",
+        "organizer_starts": "Inizia quando l'organizzatore lo avvia",
         "between_rounds": "Tra i turni",
         "completed": "Completato",
         "humans_only": "Solo umani",
@@ -850,6 +848,15 @@
         "review_invitation": "Vedi invito",
         "one_day": "1 giorno",
         "duration_per_move": "{{duration}}/mossa",
-        "duration_per_side": "{{duration}}/giocatore"
+        "duration_per_side": "{{duration}}/giocatore",
+        "starts_value1": "Inizia {{value1}}",
+        "starts_today_value1": "Inizia oggi alle {{value1}}",
+        "you_have_joined": "Ti sei iscritto",
+        "you_are_invited": "Sei invitato"
+    },
+    "menu": {
+        "browse": "Sfoglia",
+        "mine": "I miei",
+        "create": "Crea"
     }
 }

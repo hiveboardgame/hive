@@ -45,5 +45,28 @@
         "none": "Cap bandera",
         "credits": "Banderes de Twemoji",
         "invalid": "Tria una bandera admesa."
+    },
+    "tournaments": {
+        "current": "Actuals",
+        "none": "Encara no hi ha torneigs",
+        "no_current": "Cap torneig actual",
+        "no_upcoming": "Cap torneig proper",
+        "no_past": "Cap torneig passat",
+        "manage_organizing": "Gestiona els torneigs que organitzes",
+        "rank_of_total": "Posició {{rank}} de {{total}}",
+        "invited_to_name": "Estàs convidat a {{name}}",
+        "pending_invitations_one": "Tens {{count}} invitació a un torneig pendent",
+        "pending_invitations_other": "Tens {{count}} invitacions a un torneig pendents",
+        "played": "Jugat",
+        "organized": "Organitzat",
+        "show_all": "Mostra'n els {{total}}",
+        "show_fewer": "Mostra'n menys"
+    },
+    "games": {
+        "no_pending": "Cap partida pendent",
+        "no_playing": "Cap partida en curs",
+        "no_finished": "Cap partida finalitzada",
+        "no_filter_match": "Cap partida coincideix amb aquests filtres",
+        "error": "Error en carregar les partides"
     }
 }

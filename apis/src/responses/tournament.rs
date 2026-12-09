@@ -113,18 +113,13 @@ pub enum TournamentCategory {
     Upcoming,
     InProgress,
     Finished,
-    Joined,
     Organizing,
     Invitations,
-    History,
 }
 
 impl TournamentCategory {
     pub const fn requires_viewer(self) -> bool {
-        matches!(
-            self,
-            Self::Joined | Self::Organizing | Self::Invitations | Self::History
-        )
+        matches!(self, Self::Organizing | Self::Invitations)
     }
 }
 
@@ -523,7 +518,7 @@ fn pairing_number_projection(
 }
 
 
-fn tournament_list_query(
+pub(super) fn tournament_list_query(
     category: TournamentCategory,
     viewer_id: Option<Uuid>,
     search_pattern: Option<String>,
@@ -535,7 +530,6 @@ fn tournament_list_query(
         tournaments_invitations,
         tournaments_organizer_invitations,
         tournaments_organizers,
-        tournaments_users,
     };
     use diesel::{
         dsl::{exists, sql},
@@ -555,16 +549,6 @@ fn tournament_list_query(
             .filter(tournaments::started_at.is_not_null())
             .filter(tournaments::finished_at.is_null()),
         TournamentCategory::Finished => query.filter(tournaments::finished_at.is_not_null()),
-        TournamentCategory::Joined => {
-            let viewer_id = viewer_id.expect("joined tournaments require a viewer");
-            query
-                .filter(tournaments::finished_at.is_null())
-                .filter(exists(
-                    tournaments_users::table
-                        .filter(tournaments_users::user_id.eq(viewer_id))
-                        .filter(tournaments_users::tournament_id.eq(tournaments::id)),
-                ))
-        }
         TournamentCategory::Organizing => {
             let viewer_id = viewer_id.expect("organized tournaments require a viewer");
             query
@@ -589,21 +573,6 @@ fn tournament_list_query(
                         .filter(tournaments_organizer_invitations::invitee_id.eq(viewer_id))
                         .filter(tournaments_organizer_invitations::tournament_id.eq(tournaments::id)),
                 )))
-        }
-        TournamentCategory::History => {
-            let viewer_id = viewer_id.expect("tournament history requires a viewer");
-            query.filter(tournaments::finished_at.is_not_null()).filter(
-                exists(
-                    tournaments_users::table
-                        .filter(tournaments_users::user_id.eq(viewer_id))
-                        .filter(tournaments_users::tournament_id.eq(tournaments::id)),
-                )
-                .or(exists(
-                    tournaments_organizers::table
-                        .filter(tournaments_organizers::organizer_id.eq(viewer_id))
-                        .filter(tournaments_organizers::tournament_id.eq(tournaments::id)),
-                )),
-            )
         }
     };
     if let Some(search_pattern) = search_pattern {
@@ -685,7 +654,7 @@ impl TournamentBrowsePage {
                 tournaments::created_at.desc(),
                 tournaments::id.asc(),
             )),
-            TournamentCategory::Joined | TournamentCategory::Organizing => page_query.order((
+            TournamentCategory::Organizing => page_query.order((
                 tournaments::started_at.desc().nulls_last(),
                 tournaments::starts_at.asc().nulls_last(),
                 tournaments::created_at.desc(),
@@ -693,11 +662,6 @@ impl TournamentBrowsePage {
             )),
             TournamentCategory::Invitations => page_query.order((
                 tournaments::starts_at.asc().nulls_last(),
-                tournaments::created_at.desc(),
-                tournaments::id.asc(),
-            )),
-            TournamentCategory::History => page_query.order((
-                tournaments::finished_at.desc(),
                 tournaments::created_at.desc(),
                 tournaments::id.asc(),
             )),
@@ -718,14 +682,14 @@ impl TournamentBrowsePage {
     }
 }
 
-struct TournamentRelations {
-    player_counts: HashMap<Uuid, i64>,
-    organized_tournaments: HashSet<Uuid>,
-    joined_tournaments: HashSet<Uuid>,
-    invited_tournaments: HashSet<Uuid>,
+pub(super) struct TournamentRelations {
+    pub(super) player_counts: HashMap<Uuid, i64>,
+    pub(super) organized_tournaments: HashSet<Uuid>,
+    pub(super) joined_tournaments: HashSet<Uuid>,
+    pub(super) invited_tournaments: HashSet<Uuid>,
 }
 
-async fn tournament_relations(tournament_ids: &[Uuid], viewer_id: Option<Uuid>, conn: &mut DbConn<'_>) -> Result<TournamentRelations> {
+pub(super) async fn tournament_relations(tournament_ids: &[Uuid], viewer_id: Option<Uuid>, conn: &mut DbConn<'_>) -> Result<TournamentRelations> {
     use db_lib::schema::{tournaments_invitations, tournaments_organizers, tournaments_users};
     use diesel::{dsl::count_star, ExpressionMethods, QueryDsl};
     use diesel_async::RunQueryDsl;
@@ -753,6 +717,7 @@ async fn tournament_relations(tournament_ids: &[Uuid], viewer_id: Option<Uuid>, 
             Some(viewer_id) => tournaments_users::table
                 .filter(tournaments_users::tournament_id.eq_any(tournament_ids))
                 .filter(tournaments_users::user_id.eq(viewer_id))
+                .filter(tournaments_users::withdrawn_at.is_null())
                 .select(tournaments_users::tournament_id)
                 .load::<Uuid>(conn)
                 .await?
@@ -792,7 +757,7 @@ impl TournamentCardResponse {
         Self::from_models(&tournaments, viewer_id, conn).await
     }
 
-    async fn from_models(
+    pub(super) async fn from_models(
         tournaments: &[Tournament],
         viewer_id: Option<Uuid>,
         conn: &mut DbConn<'_>,

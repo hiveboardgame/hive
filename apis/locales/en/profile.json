@@ -19,6 +19,22 @@
         "redirecting": "Redirecting…",
         "user_not_found": "User not found"
     },
+    "tournaments": {
+        "current": "Current",
+        "none": "No tournaments yet",
+        "no_current": "No current tournaments",
+        "no_upcoming": "No upcoming tournaments",
+        "no_past": "No past tournaments",
+        "manage_organizing": "Manage tournaments you organize",
+        "rank_of_total": "Rank {{rank}} of {{total}}",
+        "invited_to_name": "You are invited to {{name}}",
+        "pending_invitations_one": "You have {{count}} pending tournament invitation",
+        "pending_invitations_other": "You have {{count}} pending tournament invitations",
+        "played": "Played",
+        "organized": "Organized",
+        "show_all": "Show all {{total}}",
+        "show_fewer": "Show fewer"
+    },
     "leaderboards": {
         "top_rated_players": "Top Rated Players",
         "highest_rated_players_by_speed": "Highest rated players by speed.",
@@ -45,5 +61,12 @@
         "none": "No flag",
         "credits": "Flag artwork by Twemoji",
         "invalid": "Choose a supported flag."
+    },
+    "games": {
+        "no_pending": "No pending games",
+        "no_playing": "No games in progress",
+        "no_finished": "No finished games",
+        "no_filter_match": "No games match these filters",
+        "error": "Error loading games"
     }
 }

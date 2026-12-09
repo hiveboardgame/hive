@@ -6,6 +6,8 @@ pub fn EmptyState(
     #[prop(into)] title: TextProp,
     #[prop(optional, into)] message: Option<TextProp>,
     #[prop(optional, into)] class: Option<String>,
+    #[prop(optional, into)] action_href: Option<String>,
+    #[prop(optional, into)] action_label: Option<TextProp>,
 ) -> impl IntoView {
     let has_message = message.is_some();
     let message = message.unwrap_or_default();
@@ -18,6 +20,20 @@ pub fn EmptyState(
             <Show when=move || has_message>
                 <div class="mt-1 text-xs">{render_text_prop(message.clone())}</div>
             </Show>
+            {action_href
+                .zip(action_label)
+                .map(|(href, label)| {
+                    view! {
+                        <div class="flex flex-wrap gap-2 justify-center mt-3">
+                            <a
+                                class="ui-button ui-button-primary ui-button-sm no-link-style"
+                                href=href
+                            >
+                                {render_text_prop(label)}
+                            </a>
+                        </div>
+                    }
+                })}
         </div>
     }
 }

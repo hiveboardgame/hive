@@ -46,5 +46,29 @@
         "none": "Fără steag",
         "credits": "Steaguri de Twemoji",
         "invalid": "Alege un steag acceptat."
+    },
+    "tournaments": {
+        "current": "Curente",
+        "none": "Încă nu există turnee",
+        "no_current": "Niciun turneu curent",
+        "no_upcoming": "Niciun turneu viitor",
+        "no_past": "Niciun turneu trecut",
+        "manage_organizing": "Gestionează turneele pe care le organizezi",
+        "rank_of_total": "Locul {{rank}} din {{total}}",
+        "invited_to_name": "Ești invitat la {{name}}",
+        "pending_invitations_one": "Ai {{count}} invitație la turneu în așteptare",
+        "pending_invitations_few": "Ai {{count}} invitații la turnee în așteptare",
+        "pending_invitations_other": "Ai {{count}} de invitații la turnee în așteptare",
+        "played": "Jucat",
+        "organized": "Organizat",
+        "show_all": "Arată toate cele {{total}}",
+        "show_fewer": "Arată mai puține"
+    },
+    "games": {
+        "no_pending": "Nicio partidă în așteptare",
+        "no_playing": "Nicio partidă în desfășurare",
+        "no_finished": "Nicio partidă încheiată",
+        "no_filter_match": "Nicio partidă nu corespunde acestor filtre",
+        "error": "Eroare la încărcarea partidelor"
     }
 }

@@ -238,7 +238,6 @@
         "search_placeholder": "Rechercher un tournoi par nom",
         "loading": "Chargement des tournois…",
         "error": "Erreur lors du chargement des tournois",
-        "mine": "Mes tournois",
         "all_formats": "Tous les formats",
         "both": "Les deux",
         "live": "En direct",
@@ -246,10 +245,9 @@
         "tournament_pagination": "Pages des tournois",
         "showing_start_end_of_total_tournaments": "Tournois {{start}}–{{end}} sur {{total}}",
         "page_page_of_pages": "Page {{page}} sur {{pages}}",
-        "no_joined_tournaments": "Aucun tournoi rejoint",
         "no_tournaments_you_organize": "Aucun tournoi que vous organisez",
         "no_pending_invitations": "Aucune invitation en attente",
-        "no_tournament_history": "Aucun historique de tournoi"
+        "organize": "Organiser"
     },
     "admin": {
         "invite_placeholder": "Inviter un joueur",
@@ -842,7 +840,7 @@
         "decided_nodes_of_total_nodes_matches": "{{decided_nodes}} matchs sur {{total_nodes}}",
         "decline_invitation_to_value1": "Refuser l'invitation à {{value1}}",
         "awaiting_start": "En attente du départ",
-        "organizer_starts": "Départ par l'organisateur",
+        "organizer_starts": "Débute quand l'organisateur le lance",
         "between_rounds": "Entre deux rondes",
         "completed": "Terminé",
         "humans_only": "Humains uniquement",
@@ -850,6 +848,15 @@
         "review_invitation": "Voir l'invitation",
         "one_day": "1 jour",
         "duration_per_move": "{{duration}}/coup",
-        "duration_per_side": "{{duration}}/joueur"
+        "duration_per_side": "{{duration}}/joueur",
+        "starts_value1": "Débute {{value1}}",
+        "starts_today_value1": "Débute aujourd'hui à {{value1}}",
+        "you_have_joined": "Vous avez rejoint",
+        "you_are_invited": "Vous êtes invité"
+    },
+    "menu": {
+        "browse": "Parcourir",
+        "mine": "Mes tournois",
+        "create": "Créer"
     }
 }

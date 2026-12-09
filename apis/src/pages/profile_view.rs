@@ -1,5 +1,5 @@
 use crate::{
-    common::{login_redirect_url, with_class},
+    common::{login_redirect_url, with_query},
     components::{
         atoms::{
             block_toggle_button::BlockToggleButton,
@@ -32,15 +32,45 @@ use leptos_router::{
 use leptos_use::use_element_bounding;
 use shared_types::GameProgress;
 
+fn segments_after_username(path: &str) -> &str {
+    path.strip_prefix("/@/")
+        .and_then(|rest| rest.split_once('/'))
+        .map_or("", |(_, tail)| tail.trim_end_matches('/'))
+}
+
 pub fn tab_from_path(path: &str) -> GameProgress {
-    if path.ends_with("/unstarted") {
-        GameProgress::Unstarted
-    } else if path.ends_with("/playing") {
-        GameProgress::Playing
-    } else if path.ends_with("/finished") {
-        GameProgress::Finished
-    } else {
-        GameProgress::Playing
+    match segments_after_username(path) {
+        "unstarted" => GameProgress::Unstarted,
+        "finished" => GameProgress::Finished,
+        _ => GameProgress::Playing,
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ProfileTab {
+    Games(GameProgress),
+    Tournaments,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TournamentView {
+    Upcoming,
+    Current,
+    Finished,
+}
+
+pub fn tournament_view_from_path(path: &str) -> TournamentView {
+    match segments_after_username(path) {
+        "tournaments/upcoming" => TournamentView::Upcoming,
+        "tournaments/finished" => TournamentView::Finished,
+        _ => TournamentView::Current,
+    }
+}
+
+pub fn profile_tab_from_path(path: &str) -> ProfileTab {
+    match segments_after_username(path) {
+        "tournaments" | "tournaments/upcoming" | "tournaments/finished" => ProfileTab::Tournaments,
+        _ => ProfileTab::Games(tab_from_path(path)),
     }
 }
 
@@ -50,19 +80,22 @@ struct UsernameParams {
 }
 
 #[component]
-pub fn ProfileMe() -> impl IntoView {
+pub fn ProfileMe(#[prop(optional)] tab: &'static str) -> impl IntoView {
     let i18n = use_i18n();
     let auth = expect_context::<AuthContext>();
     let navigate = use_navigate();
+    let location = use_location();
     Effect::new(move |_| {
+        let query = location.search.get_untracked();
         let opts = NavigateOptions {
             replace: true,
             ..Default::default()
         };
         match (auth.identity.get(), auth.user.get()) {
-            (Some(AuthIdentity::User(_)), Some(account)) => {
-                navigate(&format!("/@/{}", account.username), opts)
-            }
+            (Some(AuthIdentity::User(_)), Some(account)) => navigate(
+                &with_query(format!("/@/{}{tab}", account.username), &query),
+                opts,
+            ),
             (Some(AuthIdentity::Anonymous), _) => navigate(&untrack(login_redirect_url), opts),
             _ => {}
         }
@@ -81,6 +114,9 @@ pub fn ProfileView(children: ChildrenFn) -> impl IntoView {
     let bounding = use_element_bounding(games_container_ref);
     let location = use_location();
     let current_tab = Signal::derive(move || tab_from_path(&location.pathname.get()));
+    let profile_tab = Signal::derive(move || profile_tab_from_path(&location.pathname.get()));
+    let tournament_view =
+        Signal::derive(move || tournament_view_from_path(&location.pathname.get()));
 
     let initial_batch_size = Signal::derive(move || {
         calculate_initial_batch_size(bounding.height.get(), bounding.width.get())
@@ -106,27 +142,29 @@ pub fn ProfileView(children: ChildrenFn) -> impl IntoView {
 
     let i18n = use_i18n();
     let auth_user = expect_context::<AuthContext>().user;
-    let radio_classes = |active| {
-        with_class(
-            if active {
-                "ui-choice ui-choice-sm ui-choice-active cursor-pointer"
-            } else {
-                "ui-choice ui-choice-sm ui-choice-inactive cursor-pointer"
-            },
-            "no-link-style",
+    let segment_classes = |active| {
+        let state = if active {
+            "bg-button-dawn text-white dark:bg-button-dawn"
+        } else {
+            "bg-even-light text-gray-800 hover:bg-blue-light/70 dark:bg-surface-raised dark:text-gray-100 dark:hover:bg-pillbug-teal/15"
+        };
+        format!(
+            "inline-flex min-h-10 items-center justify-center px-3 text-sm font-bold leading-tight no-link-style transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-pillbug-teal sm:min-h-7 {state}"
         )
     };
 
     Effect::watch(
         ctx.next_batch.version(),
         move |_, _, _| {
-            let Some(Ok(batch)) = ctx.next_batch.value().get_untracked() else {
+            let Some(result) = ctx.next_batch.value().get_untracked() else {
+                return;
+            };
+            let Ok(batch) = result else {
+                ctx.has_more.set_value(false);
                 return;
             };
             ctx.next_batch_token.set(batch.next_batch.clone());
-            if batch.next_batch.is_none() {
-                ctx.has_more.set_value(false);
-            }
+            ctx.has_more.set_value(batch.next_batch.is_some());
             ctx.games.update(|games| {
                 if ctx.is_first_batch.get_value() {
                     *games = batch.games;
@@ -156,6 +194,7 @@ pub fn ProfileView(children: ChildrenFn) -> impl IntoView {
                             match user {
                                 Ok(user) => {
                                     let username = StoredValue::new(user.username.clone());
+                                    let ctx = ctx.clone();
                                     let profile_user = user.clone();
                                     let profile_user_id = user.uid;
                                     let profile_is_bot = user.bot;
@@ -202,38 +241,144 @@ pub fn ProfileView(children: ChildrenFn) -> impl IntoView {
                                                     <ProfileAbout user_id=profile_user_id details />
                                                     <Stats user />
 
-                                                    <div class="grid gap-1 items-start m-1 lg:flex lg:gap-4 lg:items-center lg:mt-4 grid-cols-[1fr_auto]">
-                                                        <div class="flex flex-wrap gap-1 min-w-0">
+                                                    <div class="flex relative flex-wrap gap-2 items-center mx-1 mt-1 mb-3 sm:gap-3 sm:mb-4 lg:justify-center lg:mt-4">
+                                                        <Show
+                                                            when=move || profile_tab() != ProfileTab::Tournaments
+                                                            fallback=move || {
+                                                                view! {
+                                                                    <a
+                                                                        href=format!("/@/{}/playing", username.get_value())
+                                                                        class=format!(
+                                                                            "{} {}",
+                                                                            "rounded border border-black/10 dark:border-white/10",
+                                                                            segment_classes(false),
+                                                                        )
+                                                                    >
+                                                                        {t!(i18n, common.games)}
+                                                                    </a>
+                                                                    <span
+                                                                        class="hidden w-px h-6 sm:block bg-black/20 dark:bg-white/20"
+                                                                        aria-hidden="true"
+                                                                    ></span>
+                                                                    <div
+                                                                        role="group"
+                                                                        aria-label=move || t_string!(i18n, common.tournaments)
+                                                                        class="inline-flex rounded border divide-x border-black/10 divide-black/10 [&>:first-child]:rounded-l [&>:last-child]:rounded-r max-sm:[&>:nth-child(2)]:rounded-l dark:border-white/10 dark:divide-white/10"
+                                                                    >
+                                                                        <span class="hidden items-center px-3 text-xs font-bold tracking-wide text-gray-600 uppercase sm:inline-flex dark:text-gray-300 bg-odd-light dark:bg-surface-muted">
+                                                                            {t!(i18n, common.tournaments)}
+                                                                        </span>
+                                                                        <a
+                                                                            href=format!(
+                                                                                "/@/{}/tournaments/upcoming",
+                                                                                username.get_value(),
+                                                                            )
+                                                                            aria-current=move || {
+                                                                                (tournament_view() == TournamentView::Upcoming)
+                                                                                    .then_some("page")
+                                                                            }
+                                                                            class=move || segment_classes(
+                                                                                tournament_view() == TournamentView::Upcoming,
+                                                                            )
+                                                                        >
+                                                                            {t!(i18n, common.upcoming)}
+                                                                        </a>
+                                                                        <a
+                                                                            href=format!("/@/{}/tournaments", username.get_value())
+                                                                            aria-current=move || {
+                                                                                (tournament_view() == TournamentView::Current)
+                                                                                    .then_some("page")
+                                                                            }
+                                                                            class=move || segment_classes(
+                                                                                tournament_view() == TournamentView::Current,
+                                                                            )
+                                                                        >
+                                                                            {t!(i18n, profile.tournaments.current)}
+                                                                        </a>
+                                                                        <a
+                                                                            href=format!(
+                                                                                "/@/{}/tournaments/finished",
+                                                                                username.get_value(),
+                                                                            )
+                                                                            aria-current=move || {
+                                                                                (tournament_view() == TournamentView::Finished)
+                                                                                    .then_some("page")
+                                                                            }
+                                                                            class=move || segment_classes(
+                                                                                tournament_view() == TournamentView::Finished,
+                                                                            )
+                                                                        >
+                                                                            {t!(i18n, common.finished)}
+                                                                        </a>
+                                                                    </div>
+                                                                }
+                                                            }
+                                                        >
+                                                            <div
+                                                                role="group"
+                                                                aria-label=move || t_string!(i18n, common.games)
+                                                                class="inline-flex rounded border divide-x border-black/10 divide-black/10 [&>:first-child]:rounded-l [&>:last-child]:rounded-r max-sm:[&>:nth-child(2)]:rounded-l dark:border-white/10 dark:divide-white/10"
+                                                            >
+                                                                <span class="hidden items-center px-3 text-xs font-bold tracking-wide text-gray-600 uppercase sm:inline-flex dark:text-gray-300 bg-odd-light dark:bg-surface-muted">
+                                                                    {t!(i18n, common.games)}
+                                                                </span>
+                                                                <a
+                                                                    href=format!("/@/{}/unstarted", username.get_value())
+                                                                    aria-current=move || {
+                                                                        (profile_tab()
+                                                                            == ProfileTab::Games(GameProgress::Unstarted))
+                                                                            .then_some("page")
+                                                                    }
+                                                                    class=move || segment_classes(
+                                                                        profile_tab() == ProfileTab::Games(GameProgress::Unstarted),
+                                                                    )
+                                                                >
+                                                                    {t!(i18n, common.pending)}
+                                                                </a>
+                                                                <a
+                                                                    href=format!("/@/{}/playing", username.get_value())
+                                                                    aria-current=move || {
+                                                                        (profile_tab() == ProfileTab::Games(GameProgress::Playing))
+                                                                            .then_some("page")
+                                                                    }
+                                                                    class=move || segment_classes(
+                                                                        profile_tab() == ProfileTab::Games(GameProgress::Playing),
+                                                                    )
+                                                                >
+                                                                    {t!(i18n, common.playing)}
+                                                                </a>
+                                                                <a
+                                                                    href=format!("/@/{}/finished", username.get_value())
+                                                                    aria-current=move || {
+                                                                        (profile_tab() == ProfileTab::Games(GameProgress::Finished))
+                                                                            .then_some("page")
+                                                                    }
+                                                                    class=move || segment_classes(
+                                                                        profile_tab() == ProfileTab::Games(GameProgress::Finished),
+                                                                    )
+                                                                >
+                                                                    {t!(i18n, common.finished)}
+                                                                </a>
+                                                                <GamesFilter
+                                                                    username=username.get_value()
+                                                                    ctx=ctx.clone()
+                                                                />
+                                                            </div>
+                                                            <span
+                                                                class="hidden w-px h-6 sm:block bg-black/20 dark:bg-white/20"
+                                                                aria-hidden="true"
+                                                            ></span>
                                                             <a
-                                                                href=format!("/@/{}/unstarted", username.get_value())
-                                                                class=move || radio_classes(
-                                                                    current_tab() == GameProgress::Unstarted,
+                                                                href=format!("/@/{}/tournaments", username.get_value())
+                                                                class=format!(
+                                                                    "{} {}",
+                                                                    "rounded border border-black/10 dark:border-white/10",
+                                                                    segment_classes(false),
                                                                 )
                                                             >
-                                                                {t!(i18n, common.pending)}
+                                                                {t!(i18n, common.tournaments)}
                                                             </a>
-                                                            <a
-                                                                href=format!("/@/{}/playing", username.get_value())
-                                                                class=move || radio_classes(
-                                                                    current_tab() == GameProgress::Playing,
-                                                                )
-                                                            >
-                                                                {t!(i18n, common.playing)}
-                                                            </a>
-                                                            <a
-                                                                href=format!("/@/{}/finished", username.get_value())
-                                                                class=move || radio_classes(
-                                                                    current_tab() == GameProgress::Finished,
-                                                                )
-                                                            >
-                                                                {t!(i18n, common.finished)}
-                                                            </a>
-                                                        </div>
-
-                                                        <GamesFilter
-                                                            username=username.get_value()
-                                                            ctx=ctx.clone()
-                                                        />
+                                                        </Show>
                                                     </div>
                                                 </div>
                                             </div>
@@ -261,5 +406,38 @@ pub fn ProfileView(children: ChildrenFn) -> impl IntoView {
                 }}
             </Transition>
         </div>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn username_tournaments_does_not_select_the_tournaments_tab() {
+        assert!(
+            profile_tab_from_path("/@/tournaments") == ProfileTab::Games(GameProgress::Playing)
+        );
+        assert!(
+            profile_tab_from_path("/@/tournaments/finished")
+                == ProfileTab::Games(GameProgress::Finished)
+        );
+        assert!(tournament_view_from_path("/@/tournaments/finished") == TournamentView::Current);
+        assert!(
+            profile_tab_from_path("/@/tournaments/tournaments/finished") == ProfileTab::Tournaments
+        );
+        assert!(
+            tournament_view_from_path("/@/tournaments/tournaments/finished")
+                == TournamentView::Finished
+        );
+    }
+
+    #[test]
+    fn trailing_slash_and_bare_profile_resolve() {
+        assert!(
+            tournament_view_from_path("/@/leex/tournaments/upcoming/") == TournamentView::Upcoming
+        );
+        assert!(profile_tab_from_path("/@/leex") == ProfileTab::Games(GameProgress::Playing));
+        assert!(tab_from_path("/@/leex/unstarted") == GameProgress::Unstarted);
     }
 }

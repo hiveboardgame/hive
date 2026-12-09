@@ -1,4 +1,8 @@
-use crate::{components::molecules::hamburger::Hamburger, i18n::*};
+use crate::{
+    components::molecules::hamburger::Hamburger,
+    i18n::*,
+    providers::{AuthContext, AuthIdentity},
+};
 use leptos::prelude::*;
 
 #[component]
@@ -6,6 +10,8 @@ pub fn TournamentDropdown() -> impl IntoView {
     let hamburger_show = RwSignal::new(false);
     let onclick_close = move |_| hamburger_show.update(|b| *b = false);
     let i18n = use_i18n();
+    let auth_context = expect_context::<AuthContext>();
+    let logged_in = move || matches!(auth_context.identity.get(), Some(AuthIdentity::User(_)));
     view! {
         <Hamburger
             hamburger_show=hamburger_show
@@ -16,11 +22,16 @@ pub fn TournamentDropdown() -> impl IntoView {
             id="Tournaments"
         >
             <a class="ui-dropdown-link" on:click=onclick_close href="/tournaments">
-                {t!(i18n, tournaments.view_list)}
+                {t!(i18n, tournaments.menu.browse)}
             </a>
-            <a class="ui-dropdown-link" on:click=onclick_close href="/tournaments/create">
-                {t!(i18n, tournaments.create)}
-            </a>
+            <Show when=logged_in>
+                <a class="ui-dropdown-link" on:click=onclick_close href="/@/me/tournaments">
+                    {t!(i18n, tournaments.menu.mine)}
+                </a>
+                <a class="ui-dropdown-link" on:click=onclick_close href="/tournaments/create">
+                    {t!(i18n, tournaments.menu.create)}
+                </a>
+            </Show>
         </Hamburger>
     }
 }

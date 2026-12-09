@@ -1,5 +1,5 @@
 use crate::{
-    common::{ServerMessage, ServerResult, TournamentUpdate},
+    common::{with_query, ServerMessage, ServerResult, TournamentUpdate},
     providers::websocket::WebsocketContext,
 };
 mod snapshot;
@@ -34,14 +34,6 @@ fn tournament_tab_class(active: bool) -> &'static str {
         "ui-button ui-button-primary ui-button-md no-link-style"
     } else {
         "ui-button ui-button-secondary ui-button-md no-link-style"
-    }
-}
-
-fn mine_tab_class(active: bool) -> &'static str {
-    if active {
-        "shrink-0 border-b-2 border-pillbug-teal px-3 py-2 text-sm font-semibold no-link-style"
-    } else {
-        "shrink-0 border-b-2 border-transparent px-3 py-2 text-sm text-gray-600 dark:text-gray-300 no-link-style"
     }
 }
 
@@ -105,10 +97,8 @@ fn category_path(category: TournamentCategory) -> &'static str {
         TournamentCategory::Upcoming => "/tournaments",
         TournamentCategory::InProgress => "/tournaments/in-progress",
         TournamentCategory::Finished => "/tournaments/finished",
-        TournamentCategory::Joined => "/tournaments/mine/joined",
-        TournamentCategory::Organizing => "/tournaments/mine/organizing",
-        TournamentCategory::Invitations => "/tournaments/mine/invitations",
-        TournamentCategory::History => "/tournaments/mine/history",
+        TournamentCategory::Organizing => "/tournaments/organize",
+        TournamentCategory::Invitations => "/tournaments/invitations",
     }
 }
 
@@ -134,7 +124,6 @@ pub fn Tournaments(children: Children) -> impl IntoView {
     let location = use_location();
     let logged_in = move || matches!(auth_context.identity.get(), Some(AuthIdentity::User(_)));
     let path_is = move |target: &'static str| location.pathname.get() == target;
-    let mine_is_active = move || location.pathname.get().starts_with("/tournaments/mine/");
     let tab_url = move |path| {
         let query = location.query.get();
         browse_url(
@@ -148,7 +137,6 @@ pub fn Tournaments(children: Children) -> impl IntoView {
                 .unwrap_or_default(),
         )
     };
-
     view! {
         <PageShell variant=PageShellVariant::Content footer=false>
             <div class="flex flex-col gap-3 w-full min-w-0 sm:gap-4">
@@ -166,18 +154,21 @@ pub fn Tournaments(children: Children) -> impl IntoView {
                 </div>
                 <nav class="flex flex-wrap gap-2">
                     <A
+                        exact=true
                         href=move || tab_url("/tournaments")
                         attr:class=move || tournament_tab_class(path_is("/tournaments"))
                     >
                         {t!(i18n, common.upcoming)}
                     </A>
                     <A
+                        exact=true
                         href=move || tab_url("/tournaments/in-progress")
                         attr:class=move || tournament_tab_class(path_is("/tournaments/in-progress"))
                     >
                         {t!(i18n, common.in_progress)}
                     </A>
                     <A
+                        exact=true
                         href=move || tab_url("/tournaments/finished")
                         attr:class=move || tournament_tab_class(path_is("/tournaments/finished"))
                     >
@@ -185,45 +176,31 @@ pub fn Tournaments(children: Children) -> impl IntoView {
                     </A>
                     <Show when=logged_in>
                         <A
-                            href=move || tab_url("/tournaments/mine/joined")
-                            attr:class=move || tournament_tab_class(mine_is_active())
-                        >
-                            {t!(i18n, tournaments.list.mine)}
-                        </A>
-                    </Show>
-                </nav>
-                <Show when=mine_is_active>
-                    <nav class="flex overflow-x-auto gap-0 min-w-0 border-b border-gray-200 dark:border-gray-700">
-                        <A
-                            href=move || tab_url("/tournaments/mine/joined")
-                            attr:class=move || mine_tab_class(path_is("/tournaments/mine/joined"))
-                        >
-                            {t!(i18n, common.joined)}
-                        </A>
-                        <A
-                            href=move || tab_url("/tournaments/mine/organizing")
-                            attr:class=move || mine_tab_class(
-                                path_is("/tournaments/mine/organizing"),
+                            exact=true
+                            href=move || tab_url("/tournaments/organize")
+                            attr:class=move || tournament_tab_class(
+                                path_is("/tournaments/organize"),
                             )
                         >
-                            {t!(i18n, common.organizing)}
+                            {t!(i18n, tournaments.list.organize)}
                         </A>
                         <A
-                            href=move || tab_url("/tournaments/mine/invitations")
-                            attr:class=move || mine_tab_class(
-                                path_is("/tournaments/mine/invitations"),
+                            exact=true
+                            href=move || tab_url("/tournaments/invitations")
+                            attr:class=move || tournament_tab_class(
+                                path_is("/tournaments/invitations"),
                             )
                         >
                             {t!(i18n, common.invitations)}
                         </A>
-                        <A
-                            href=move || tab_url("/tournaments/mine/history")
-                            attr:class=move || mine_tab_class(path_is("/tournaments/mine/history"))
+                        <a
+                            class="inline-flex items-center self-center px-3 ml-auto min-h-10 ui-text-link"
+                            href="/@/me/tournaments"
                         >
-                            {t!(i18n, common.history)}
-                        </A>
-                    </nav>
-                </Show>
+                            {t!(i18n, common.profile)}
+                        </a>
+                    </Show>
+                </nav>
                 {children()}
             </div>
         </PageShell>
@@ -232,18 +209,13 @@ pub fn Tournaments(children: Children) -> impl IntoView {
 
 #[component]
 pub fn MineTournamentsRedirect() -> impl IntoView {
-    view! { <LegacyTournamentsRedirect path="/tournaments/mine/joined" /> }
+    view! { <LegacyTournamentsRedirect path="/@/me/tournaments" /> }
 }
 
 #[component]
 pub fn LegacyTournamentsRedirect(path: &'static str) -> impl IntoView {
     let location = use_location();
-    let query = location.search.get_untracked();
-    let path = if query.is_empty() {
-        path.to_owned()
-    } else {
-        format!("{path}?{query}")
-    };
+    let path = with_query(path.to_owned(), &location.search.get_untracked());
     view! {
         <Redirect
             path
@@ -269,17 +241,11 @@ fn empty_list_title(
         TournamentCategory::Finished => {
             t_string!(i18n, tournaments.list.empty_finished).to_string()
         }
-        TournamentCategory::Joined => {
-            t_string!(i18n, tournaments.list.no_joined_tournaments).to_string()
-        }
         TournamentCategory::Organizing => {
             t_string!(i18n, tournaments.list.no_tournaments_you_organize).to_string()
         }
         TournamentCategory::Invitations => {
             t_string!(i18n, tournaments.list.no_pending_invitations).to_string()
-        }
-        TournamentCategory::History => {
-            t_string!(i18n, tournaments.list.no_tournament_history).to_string()
         }
     }
 }
@@ -389,18 +355,13 @@ pub fn TournamentList(category: TournamentCategory) -> impl IntoView {
                 return;
             };
             let membership_changed = match update {
-                TournamentUpdate::Joined(_) | TournamentUpdate::Left { .. } => matches!(
-                    category,
-                    TournamentCategory::Joined
-                        | TournamentCategory::History
-                        | TournamentCategory::Invitations
-                ),
+                TournamentUpdate::Joined(_) | TournamentUpdate::Left { .. } => {
+                    category == TournamentCategory::Invitations
+                }
                 TournamentUpdate::OrganizerJoined(_) | TournamentUpdate::OrganizerLeft(_, _) => {
                     matches!(
                         category,
-                        TournamentCategory::Organizing
-                            | TournamentCategory::History
-                            | TournamentCategory::Invitations
+                        TournamentCategory::Organizing | TournamentCategory::Invitations
                     )
                 }
                 TournamentUpdate::Invited(_)

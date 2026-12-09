@@ -238,7 +238,6 @@
         "search_placeholder": "Turniere nach Namen suchen",
         "loading": "Turniere werden geladen…",
         "error": "Fehler beim Laden der Turniere",
-        "mine": "Meine",
         "all_formats": "Alle Formate",
         "both": "Beide",
         "live": "Live",
@@ -246,10 +245,9 @@
         "tournament_pagination": "Turnierseiten",
         "showing_start_end_of_total_tournaments": "{{start}}–{{end}} von {{total}} Turnieren",
         "page_page_of_pages": "Seite {{page}} von {{pages}}",
-        "no_joined_tournaments": "Keinen Turnieren beigetreten",
         "no_tournaments_you_organize": "Du organisierst keine Turniere",
         "no_pending_invitations": "Keine offenen Einladungen",
-        "no_tournament_history": "Kein Turnierverlauf"
+        "organize": "Organisieren"
     },
     "admin": {
         "invite_placeholder": "Spieler einladen",
@@ -830,7 +828,7 @@
         "decided_nodes_of_total_nodes_matches": "{{decided_nodes}} von {{total_nodes}} Matches",
         "decline_invitation_to_value1": "Einladung zu {{value1}} ablehnen",
         "awaiting_start": "Wartet auf Start",
-        "organizer_starts": "Organisator startet",
+        "organizer_starts": "Startet, sobald der Organisator es startet",
         "between_rounds": "Zwischen Runden",
         "completed": "Abgeschlossen",
         "humans_only": "Nur Menschen",
@@ -838,6 +836,15 @@
         "review_invitation": "Einladung prüfen",
         "one_day": "1 Tag",
         "duration_per_move": "{{duration}}/Zug",
-        "duration_per_side": "{{duration}}/Spieler"
+        "duration_per_side": "{{duration}}/Spieler",
+        "starts_value1": "Start {{value1}}",
+        "starts_today_value1": "Start heute um {{value1}}",
+        "you_have_joined": "Du bist beigetreten",
+        "you_are_invited": "Du bist eingeladen"
+    },
+    "menu": {
+        "browse": "Durchsuchen",
+        "mine": "Meine",
+        "create": "Erstellen"
     }
 }

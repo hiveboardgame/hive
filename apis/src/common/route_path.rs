@@ -8,6 +8,14 @@ const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'~');
 
+pub(crate) fn with_query(path: String, query: &str) -> String {
+    if query.is_empty() {
+        path
+    } else {
+        format!("{path}?{query}")
+    }
+}
+
 pub(crate) fn tournament_path_matches(pathname: &str, tournament_id: &TournamentId) -> bool {
     let root = format!("/tournament/{}", tournament_id.0);
     pathname
