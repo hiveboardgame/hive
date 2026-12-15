@@ -1,9 +1,8 @@
 use crate::security::csrf::CsrfClient;
 use leptos::prelude::*;
-use server_fn::codec;
 use uuid::Uuid;
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn set_chat_muted(user_id: Uuid, muted: bool) -> Result<bool, ServerFnError> {
     use crate::{
         common::{UiError, UserSettingsUpdate},

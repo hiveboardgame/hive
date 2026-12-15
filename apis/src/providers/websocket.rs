@@ -176,6 +176,7 @@ mod platform {
     };
     use crate::{
         common::ServerMessage,
+        hydration::after_hydration,
         websocket::client_handlers::response_handler::handle_response,
     };
     use codee::{binary::MsgpackSerdeCodec, Decoder, Encoder};
@@ -236,8 +237,14 @@ mod platform {
             move || controls.reconnect_now()
         });
 
-        install_wake_listeners(&controls);
-        controls.open();
+        after_hydration({
+            let controls = controls.clone();
+            move || {
+                install_wake_listeners(&controls);
+                controls.open();
+            }
+        });
+
         on_cleanup(move || controls.close());
 
         WebsocketParts {

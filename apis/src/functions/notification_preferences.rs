@@ -1,8 +1,7 @@
 use crate::{responses::NotificationPreferencesResponse, security::csrf::CsrfClient};
 use leptos::prelude::*;
-use server_fn::codec;
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn get_notification_preferences() -> Result<NotificationPreferencesResponse, ServerFnError>
 {
     use crate::functions::{auth::identity::uuid, db::pool};
@@ -17,7 +16,7 @@ pub async fn get_notification_preferences() -> Result<NotificationPreferencesRes
     Ok(prefs.into())
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn set_notification_preferences(
     payload: NotificationPreferencesResponse,
 ) -> Result<NotificationPreferencesResponse, ServerFnError> {
@@ -67,7 +66,7 @@ pub async fn set_notification_preferences(
     Ok(updated.into())
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn send_test_push() -> Result<(), ServerFnError> {
     use crate::{
         functions::{auth::identity::uuid, db::pool},

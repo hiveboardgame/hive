@@ -17,6 +17,7 @@ use crate::{
         web_push_nav_listener::use_web_push_nav_listener,
         web_push_reconcile::use_web_push_reconcile,
     },
+    hydration::hydration_ready,
     i18n::{t, use_i18n},
     providers::{
         game_state::{GameStateStore, GameStateStoreFields},
@@ -120,8 +121,7 @@ pub fn BaseLayout(children: ChildrenFn) -> impl IntoView {
 
     let site_footer = SiteFooter::provide();
 
-    let display = RwSignal::new("hidden");
-    Effect::new(move |_| display.set("flex"));
+    let hydrated = hydration_ready();
 
     let focused = use_window_focus();
     let _ = Effect::watch(
@@ -224,11 +224,13 @@ pub fn BaseLayout(children: ChildrenFn) -> impl IntoView {
 
         <Body />
         <TileDefinitions />
+        <p role="status" class="my-8 mx-auto text-center" class:hidden=move || hydrated.get()>
+            {t!(i18n, common.loading)}
+        </p>
         <div class=move || {
+            let display = if hydrated.get() { "flex" } else { "hidden" };
             format!(
-                "flex-col w-full min-h-screen standalone:min-h-[var(--app-height)] text-xs sm:text-sm touch-manipulation {} {}",
-                "ui-app-background",
-                display(),
+                "flex-col w-full min-h-screen standalone:min-h-[var(--app-height)] text-xs sm:text-sm touch-manipulation ui-app-background {display}",
             )
         }>
             <Header update_available />

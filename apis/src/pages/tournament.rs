@@ -1,3 +1,8 @@
+use super::{
+    route_views::{deferred_route, deferred_view, grouped_route},
+    tournament_create::{render_tournament_creation, TournamentCreationKind},
+    tournaments::{render_tournament_browse, TournamentBrowseView},
+};
 use crate::{
     common::{
         markdown_to_html,
@@ -146,16 +151,46 @@ fn pre_start_boundary(
     }
 }
 
-#[component]
-pub fn Tournament() -> impl IntoView {
-    let params = use_params_map();
-    let tournament_id = Memo::new(move |_| {
-        params
-            .get()
-            .get("nanoid")
-            .map(|id| TournamentId(id.to_string()))
-    });
+type TournamentRead = Option<(
+    TournamentId,
+    Result<Option<TournamentResponse>, ServerFnError>,
+)>;
 
+#[derive(Clone, Copy)]
+struct TournamentPageRoute {
+    tournament_id: Memo<Option<TournamentId>>,
+    tournament: Resource<TournamentRead>,
+}
+
+impl TournamentPageRoute {
+    fn new() -> Self {
+        let params = use_params_map();
+        let tournament_id = Memo::new(move |_| params.get().get("nanoid").map(TournamentId));
+        let tournament = Resource::new(tournament_id, |id| async move {
+            let id = id?;
+            let response = get_complete(id.clone()).await;
+            Some((id, response))
+        });
+        Self {
+            tournament_id,
+            tournament,
+        }
+    }
+}
+
+deferred_route!(
+    tournament_page_view for TournamentPageRoute,
+    render_tournament_page,
+    __preload_render_tournament_page,
+    TournamentPage::Detail
+);
+
+#[component]
+fn Tournament(route: TournamentPageRoute) -> impl IntoView {
+    let TournamentPageRoute {
+        tournament_id,
+        tournament,
+    } = route;
     view! {
         <PageShell variant=PageShellVariant::Tournament footer=false>
             <div class="flex flex-col gap-3 ui-wide-canvas">
@@ -164,7 +199,7 @@ pub fn Tournament() -> impl IntoView {
                     key=|id| id.clone()
                     let:tournament_id
                 >
-                    <TournamentRoute tournament_id />
+                    <TournamentRoute tournament_id tournament />
                 </For>
             </div>
         </PageShell>
@@ -172,16 +207,22 @@ pub fn Tournament() -> impl IntoView {
 }
 
 #[component]
-fn TournamentRoute(tournament_id: TournamentId) -> impl IntoView {
+fn TournamentRoute(
+    tournament_id: TournamentId,
+    tournament: Resource<TournamentRead>,
+) -> impl IntoView {
     let i18n = use_i18n();
     let websocket = expect_context::<WebsocketContext>();
-    let requested_id = tournament_id.clone();
-    let tournament = Resource::new(move || tournament_id.clone(), get_complete);
+    let requested_id = StoredValue::new(tournament_id);
+    let current_response = move || {
+        let (id, response) = tournament.get().flatten()?;
+        requested_id.with_value(|requested| (*requested == id).then_some(response))
+    };
 
     let previous_ready_state = StoredValue::new(None::<ConnectionReadyState>);
     Effect::new(move |_| {
         let ready_state = websocket.ready_state.get();
-        let load_failed = tournament.get().is_some_and(|response| response.is_err());
+        let load_failed = current_response().is_some_and(|response| response.is_err());
         if should_retry_failed_initial_load(
             load_failed,
             ready_state,
@@ -202,12 +243,12 @@ fn TournamentRoute(tournament_id: TournamentId) -> impl IntoView {
             }
         }>
             {move || {
-                tournament
-                    .get()
+                current_response()
                     .map(|response| match response {
                         Ok(
                             Some(tournament),
-                        ) if requested_id == tournament.lifecycle.tournament_id => {
+                        ) if requested_id
+                            .with_value(|id| *id == tournament.lifecycle.tournament_id) => {
                             view! { <LoadedTournament initial_tournament=tournament /> }.into_any()
                         }
                         Ok(None) => {
@@ -1391,44 +1432,125 @@ fn TournamentAccessPending() -> impl IntoView {
     }
 }
 
+#[derive(Clone, Copy)]
+enum TournamentSubpage {
+    Matches,
+    Standings,
+    Schedule,
+    ScheduleIndex,
+    ScheduleOpponent,
+    Manage,
+    ManageIndex,
+    ManagePeople,
+    ManageMatch,
+}
+
+fn render_tournament_subpage(page: TournamentSubpage) -> AnyView {
+    match page {
+        TournamentSubpage::Matches => TournamentMatchesRoute().into_any(),
+        TournamentSubpage::Standings => TournamentStandingsRoute().into_any(),
+        TournamentSubpage::Schedule => TournamentSchedulingRoute().into_any(),
+        TournamentSubpage::ScheduleIndex => ParticipantScheduleIndex().into_any(),
+        TournamentSubpage::ScheduleOpponent => ParticipantScheduleOpponent().into_any(),
+        TournamentSubpage::Manage => TournamentManageRoute().into_any(),
+        TournamentSubpage::ManageIndex => TournamentManageIndex().into_any(),
+        TournamentSubpage::ManagePeople => TournamentManagePeople().into_any(),
+        TournamentSubpage::ManageMatch => TournamentManageMatchDetailRoute().into_any(),
+    }
+}
+
+#[derive(Clone, Copy)]
+enum TournamentPage {
+    Browse(TournamentBrowseView),
+    Detail(TournamentPageRoute),
+    Overview,
+    Subpage(TournamentSubpage),
+    Creation(Option<TournamentCreationKind>),
+}
+
+#[cfg_attr(feature = "split-routes", leptos::lazy)]
+fn render_tournament_page(page: TournamentPage) -> AnyView {
+    match page {
+        TournamentPage::Browse(page) => render_tournament_browse(page),
+        TournamentPage::Detail(route) => view! { <Tournament route /> }.into_any(),
+        TournamentPage::Overview => OverviewRoute().into_any(),
+        TournamentPage::Subpage(page) => render_tournament_subpage(page),
+        TournamentPage::Creation(kind) => render_tournament_creation(kind),
+    }
+}
+
+fn tournament_route(page: TournamentPage) -> impl leptos_router::ChooseView {
+    grouped_route!(
+        render_tournament_page,
+        __preload_render_tournament_page,
+        page
+    )
+}
+
+pub(crate) fn tournament_browse_view(page: TournamentBrowseView) -> impl leptos_router::ChooseView {
+    tournament_route(TournamentPage::Browse(page))
+}
+
+pub(crate) fn tournament_creation_view(
+    kind: Option<TournamentCreationKind>,
+) -> impl Fn() -> AnyView + Clone {
+    move || deferred_view!(render_tournament_page(TournamentPage::Creation(kind)))
+}
+
+fn tournament_subpage_view(page: TournamentSubpage) -> impl Fn() -> AnyView + Clone {
+    move || deferred_view!(render_tournament_page(TournamentPage::Subpage(page)))
+}
+
 #[component(transparent)]
-pub fn TournamentRoutes() -> impl MatchNestedRoutes + Clone {
+pub fn TournamentRoutes() -> impl leptos_router::MatchNestedRoutes + Clone {
     view! {
-        <ParentRoute path=path!("/tournament/:nanoid") view=Tournament>
-            <Route path=path!("") view=OverviewRoute />
+        <ParentRoute path=path!("/tournament/:nanoid") view=tournament_page_view()>
+            <Route path=path!("") view=tournament_route(TournamentPage::Overview) />
             <ProtectedRoute
                 condition=|| tournament_child_route_condition(TournamentChildRoute::Matches)
                 path=path!("matches")
                 redirect_path=tournament_overview_path
                 fallback=TournamentAccessPending
-                view=TournamentMatchesRoute
+                view=tournament_subpage_view(TournamentSubpage::Matches)
             />
             <ProtectedRoute
                 condition=|| tournament_child_route_condition(TournamentChildRoute::Standings)
                 path=path!("standings")
                 redirect_path=tournament_overview_path
                 fallback=TournamentAccessPending
-                view=TournamentStandingsRoute
+                view=tournament_subpage_view(TournamentSubpage::Standings)
             />
             <ProtectedParentRoute
                 condition=|| tournament_child_route_condition(TournamentChildRoute::Scheduling)
                 path=path!("schedule")
                 redirect_path=tournament_overview_path
                 fallback=TournamentAccessPending
-                view=TournamentSchedulingRoute
+                view=tournament_subpage_view(TournamentSubpage::Schedule)
             >
-                <Route path=path!("") view=ParticipantScheduleIndex />
-                <Route path=path!(":username") view=ParticipantScheduleOpponent />
+                <Route
+                    path=path!("")
+                    view=tournament_subpage_view(TournamentSubpage::ScheduleIndex)
+                />
+                <Route
+                    path=path!(":username")
+                    view=tournament_subpage_view(TournamentSubpage::ScheduleOpponent)
+                />
             </ProtectedParentRoute>
             <ProtectedParentRoute
                 condition=|| tournament_child_route_condition(TournamentChildRoute::Manage)
                 path=path!("manage")
                 redirect_path=tournament_overview_path
                 fallback=TournamentAccessPending
-                view=TournamentManageRoute
+                view=tournament_subpage_view(TournamentSubpage::Manage)
             >
-                <Route path=path!("") view=TournamentManageIndex />
-                <Route path=path!("people") view=TournamentManagePeople />
+                <Route
+                    path=path!("")
+                    view=tournament_subpage_view(TournamentSubpage::ManageIndex)
+                />
+                <Route
+                    path=path!("people")
+                    view=tournament_subpage_view(TournamentSubpage::ManagePeople)
+                />
                 <ProtectedRoute
                     condition=|| {
                         tournament_child_route_condition(TournamentChildRoute::ManageMatches)
@@ -1436,7 +1558,7 @@ pub fn TournamentRoutes() -> impl MatchNestedRoutes + Clone {
                     path=path!("matches/:slot_id")
                     redirect_path=tournament_overview_path
                     fallback=TournamentAccessPending
-                    view=TournamentManageMatchDetailRoute
+                    view=tournament_subpage_view(TournamentSubpage::ManageMatch)
                 />
             </ProtectedParentRoute>
             <Route path=path!("*rest") view=TournamentInvalidRoute />

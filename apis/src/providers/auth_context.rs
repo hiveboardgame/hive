@@ -9,6 +9,9 @@ use leptos_use::{use_broadcast_channel, UseBroadcastChannelReturn};
 use std::sync::Arc;
 use uuid::Uuid;
 
+#[cfg(not(feature = "ssr"))]
+use crate::hydration::{hydration_ready, wait_for_hydration};
+
 const AUTH_SESSION_CHANNEL: &str = "hive-auth-session";
 
 type SessionChangeFn = Arc<dyn Fn() + Send + Sync>;
@@ -214,6 +217,8 @@ pub fn provide_auth() {
     let state = RwSignal::new(AuthState::Loading);
     let account_refresh_generation = RwSignal::new(0);
     let force_reconnect_pending = RwSignal::new(false);
+    #[cfg(not(feature = "ssr"))]
+    let ready = hydration_ready();
     let account_refresh = Action::new(move |force_reconnect: &bool| {
         if *force_reconnect {
             force_reconnect_pending.set(true);
@@ -222,6 +227,10 @@ pub fn provide_auth() {
         let expected_identity = state.with_untracked(AuthState::identity);
         async move {
             let result = get_account().await;
+            // The server renders the initial auth state as loading. Keep that
+            // view until the router has hydrated any requested WASM modules.
+            #[cfg(not(feature = "ssr"))]
+            wait_for_hydration(ready).await;
             session_controls.with_value(|controls| {
                 apply_account_refresh_result(
                     state,

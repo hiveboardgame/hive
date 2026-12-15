@@ -4,8 +4,7 @@ use crate::{
 };
 use leptos::prelude::*;
 
-#[component]
-pub fn Terms() -> impl IntoView {
+pub(super) fn terms_content() -> impl IntoView {
     view! {
         <LegalPage
             title="Terms of Service"

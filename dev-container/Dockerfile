@@ -18,8 +18,8 @@ RUN wget --progress=dot:giga https://github.com/cargo-bins/cargo-binstall/releas
     mv cargo-binstall /usr/local/cargo/bin && \
     rm -f cargo-binstall-x86_64-unknown-linux-musl.tgz
 
-RUN cargo binstall -y \
-      cargo-leptos && \
+COPY .cargo/cargo-leptos-version /tmp/cargo-leptos-version
+RUN cargo binstall -y --locked --version "=$(cat /tmp/cargo-leptos-version)" cargo-leptos && \
     cargo install diesel_cli --no-default-features --features postgres -j $(nproc)
 
 RUN rustup target add wasm32-unknown-unknown

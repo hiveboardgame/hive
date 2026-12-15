@@ -2,7 +2,8 @@
 const CACHE_PREFIX = 'hivegame-cache-';
 const CACHE_NAME = __HIVE_CACHE_NAME__;
 // Canonical URLs only; the server negotiates compression for each request.
-const ASSETS_TO_CACHE = __HIVE_ASSETS__;
+const PACKAGE_PRECACHE = __HIVE_PACKAGE_PRECACHE__;
+const GAMEPLAY_WASM = __HIVE_GAMEPLAY_WASM__;
 const CACHE_FIRST = __HIVE_CACHE_FIRST__;
 
 const CORE_ICONS = [
@@ -58,7 +59,7 @@ self.addEventListener('install', (event) => {
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       const critical = CACHE_FIRST
-        ? ASSETS_TO_CACHE.filter((a) => a.startsWith('/pkg/')).concat(CORE_ICONS)
+        ? PACKAGE_PRECACHE.concat(CORE_ICONS)
         : CORE_ICONS;
       await Promise.all(
         critical.map((url) =>
@@ -84,6 +85,34 @@ self.addEventListener('activate', (event) => {
       await self.clients.claim();
     })()
   );
+});
+
+let wasmPrefetch;
+
+self.addEventListener('message', (event) => {
+  const message = event.data;
+  if (
+    !CACHE_FIRST ||
+    GAMEPLAY_WASM.length === 0 ||
+    message?.type !== 'hive-prefetch-gameplay' ||
+    CACHE_PREFIX + message.cacheVersion !== CACHE_NAME
+  ) {
+    return;
+  }
+
+  wasmPrefetch ??= (async () => {
+    const cache = await caches.open(CACHE_NAME);
+    for (const url of GAMEPLAY_WASM) {
+      const request = new Request(url, { priority: 'low' });
+      if (!(await cache.match(request))) {
+        await cache.add(request).catch((error) => console.warn('WASM prefetch miss:', url, error));
+      }
+    }
+  })().finally(() => {
+    wasmPrefetch = undefined;
+  });
+
+  event.waitUntil(wasmPrefetch);
 });
 
 self.addEventListener('push', (event) => {

@@ -14,11 +14,10 @@ use crate::{
     security::csrf::CsrfClient,
 };
 use leptos::prelude::*;
-use server_fn::codec;
 use shared_types::TournamentId;
 use std::collections::HashSet;
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn browse_tournaments(
     category: TournamentCategory,
     search: String,
@@ -41,7 +40,7 @@ pub async fn browse_tournaments(
         .map_err(ServerFnError::new)
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn get_profile_tournaments(
     username: String,
     section: ProfileTournamentsSection,
@@ -61,7 +60,7 @@ pub async fn get_profile_tournaments(
         .map_err(ServerFnError::new)
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn get_tournament_cards_by_ids(
     tournament_ids: HashSet<TournamentId>,
 ) -> Result<Vec<TournamentCardResponse>, ServerFnError> {
@@ -76,7 +75,7 @@ pub async fn get_tournament_cards_by_ids(
         .map_err(ServerFnError::new)
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn get_complete(
     tournament_id: TournamentId,
 ) -> Result<Option<TournamentResponse>, ServerFnError> {
@@ -195,7 +194,7 @@ pub async fn pause_arena(tournament_id: TournamentId) -> Result<(), ServerFnErro
     result.map_err(|error| arena_request_error("pausing pairing", error))
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn get_live_arenas() -> Result<Vec<TournamentAbstractResponse>, ServerFnError> {
     use crate::functions::{auth::identity::uuid, db::pool};
     use chrono::Utc;
@@ -209,7 +208,7 @@ pub async fn get_live_arenas() -> Result<Vec<TournamentAbstractResponse>, Server
         .map_err(ServerFnError::new)
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn get_abstracts_by_ids(
     tournament_ids: HashSet<TournamentId>,
 ) -> Result<Vec<TournamentAbstractResponse>, ServerFnError> {

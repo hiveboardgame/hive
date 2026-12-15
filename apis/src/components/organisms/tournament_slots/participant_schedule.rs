@@ -9,6 +9,8 @@ use super::{
 use crate::{
     common::{
         format_local_datetime as format_schedule_time,
+        parse_schedule_slot_fragment,
+        parse_tournament_slot_fragment,
         tournament_game_number,
         tournament_player_name,
         tournament_slot_fragment,
@@ -21,6 +23,7 @@ use crate::{
         organisms::my_schedules::ScheduleEditorDialog,
     },
     hooks::arena_clock::use_ticking_now,
+    hydration::hydration_ready,
     i18n::*,
     providers::{
         RoundRobinStateStoreFields,
@@ -33,11 +36,14 @@ use crate::{
 };
 use chrono::{DateTime, Duration, Local, Utc};
 use hive_lib::Color;
-use leptos::{html::Dialog, prelude::*};
+use leptos::{
+    html::{Article, Dialog},
+    prelude::*,
+};
 use leptos_i18n::I18nContext;
 use leptos_router::{
     components::{Outlet, A},
-    hooks::{use_location, use_params_map},
+    hooks::{use_location, use_params_map, use_url},
 };
 use reactive_stores::ArcField;
 use shared_types::{
@@ -49,21 +55,12 @@ use shared_types::{
 use std::{cmp::Ordering, collections::HashMap};
 use uuid::Uuid;
 
-#[cfg(feature = "hydrate")]
-use crate::common::{parse_schedule_slot_fragment, parse_tournament_slot_fragment};
-#[cfg(feature = "hydrate")]
-use leptos_router::hooks::use_url;
-#[cfg(feature = "hydrate")]
-use wasm_bindgen::JsCast;
-
-#[cfg(feature = "hydrate")]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum SlotFragment {
     Focus(Uuid),
     OpenSchedule(Uuid),
 }
 
-#[cfg(feature = "hydrate")]
 fn parse_slot_fragment(hash: &str) -> Option<SlotFragment> {
     let fragment = hash.strip_prefix('#').unwrap_or(hash);
     parse_tournament_slot_fragment(fragment)
@@ -71,56 +68,15 @@ fn parse_slot_fragment(hash: &str) -> Option<SlotFragment> {
         .or_else(|| parse_schedule_slot_fragment(fragment).map(SlotFragment::OpenSchedule))
 }
 
-#[cfg(feature = "hydrate")]
-fn reveal_slot_fragment() {
-    use leptos::leptos_dom::helpers::{document, request_animation_frame};
-
+fn schedule_fragment() -> Memo<Option<SlotFragment>> {
+    let ready = hydration_ready();
     let url = use_url();
-    Effect::new(move |_| {
-        let hash = url.get().hash().to_string();
-        let Some(fragment) = parse_slot_fragment(&hash) else {
-            return;
-        };
-        let slot_id = match fragment {
-            SlotFragment::Focus(slot_id) | SlotFragment::OpenSchedule(slot_id) => slot_id,
-        };
-        let id = tournament_slot_fragment(slot_id);
-        request_animation_frame(move || {
-            request_animation_frame(move || {
-                let Some(element) = document().get_element_by_id(&id) else {
-                    return;
-                };
-                let mut ancestor = Some(element.clone());
-                while let Some(current) = ancestor {
-                    if current.tag_name() == "DETAILS" {
-                        let _ = current.set_attribute("open", "");
-                    }
-                    ancestor = current.parent_element();
-                }
-                element.scroll_into_view_with_bool(false);
-                if let Ok(element) = element.dyn_into::<web_sys::HtmlElement>() {
-                    let _ = element.focus();
-                }
-            });
-        });
-    });
-}
-
-#[cfg(not(feature = "hydrate"))]
-fn reveal_slot_fragment() {}
-
-#[cfg(feature = "hydrate")]
-fn requested_schedule_fragment() -> Signal<Option<Uuid>> {
-    let url = use_url();
-    Signal::derive(move || match parse_slot_fragment(url.get().hash()) {
-        Some(SlotFragment::OpenSchedule(slot_id)) => Some(slot_id),
-        Some(SlotFragment::Focus(_)) | None => None,
+    Memo::new(move |_| {
+        if !ready.get() {
+            return None;
+        }
+        parse_slot_fragment(url.get().hash())
     })
-}
-
-#[cfg(not(feature = "hydrate"))]
-fn requested_schedule_fragment() -> Signal<Option<Uuid>> {
-    Signal::derive(|| None)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -249,6 +205,7 @@ struct ScheduleContext {
     schedule_root: StoredValue<String>,
     pathname: Memo<String>,
     route_active: Signal<bool>,
+    fragment: Memo<Option<SlotFragment>>,
 }
 
 fn editor_button_label(
@@ -715,6 +672,29 @@ fn ParticipantOpponentLink(opponent_id: Uuid) -> impl IntoView {
 fn ParticipantSlotRow(slot_id: Uuid) -> impl IntoView {
     let context = expect_context::<ScheduleContext>();
     let i18n = use_i18n();
+    let row = NodeRef::<Article>::new();
+    Effect::new(move |_| {
+        let Some(SlotFragment::Focus(target) | SlotFragment::OpenSchedule(target)) =
+            context.fragment.get()
+        else {
+            return;
+        };
+        if target != slot_id {
+            return;
+        }
+        let Some(row) = row.get() else {
+            return;
+        };
+        let mut ancestor = row.parent_element();
+        while let Some(current) = ancestor {
+            if current.tag_name() == "DETAILS" {
+                let _ = current.set_attribute("open", "");
+            }
+            ancestor = current.parent_element();
+        }
+        row.scroll_into_view_with_bool(false);
+        let _ = row.focus();
+    });
     let slot = Memo::new(move |_| {
         context
             .tournament
@@ -770,6 +750,7 @@ fn ParticipantSlotRow(slot_id: Uuid) -> impl IntoView {
             Some(
                 view! {
                     <article
+                        node_ref=row
                         id=tournament_slot_fragment(slot_id)
                         tabindex="-1"
                         class="grid gap-2 items-center py-3 px-3 border-t first:border-t-0 scroll-mt-4 border-black/10 target:ring-2 target:ring-pillbug-teal sm:grid-cols-[minmax(0,1fr)_auto] dark:border-white/10 dark:odd:bg-surface-row-odd dark:even:bg-surface-row-even odd:bg-even-light even:bg-odd-light"
@@ -906,7 +887,6 @@ pub fn ParticipantScheduleLayout(
     schedules: TournamentScheduleState,
     user_id: Signal<Option<Uuid>>,
 ) -> impl IntoView {
-    reveal_slot_fragment();
     let i18n = use_i18n();
     let location = use_location();
     let params = use_params_map();
@@ -961,6 +941,7 @@ pub fn ParticipantScheduleLayout(
 
     let selected_slot = RwSignal::new(None::<Uuid>);
     let dialog_el = NodeRef::<Dialog>::new();
+    let fragment = schedule_fragment();
     let schedule_root = format!("/tournament/{}/schedule", tournament_id.0);
     let context = ScheduleContext {
         tournament_id: StoredValue::new(tournament_id.clone()),
@@ -974,10 +955,10 @@ pub fn ParticipantScheduleLayout(
         schedule_root: StoredValue::new(schedule_root.clone()),
         pathname,
         route_active,
+        fragment,
     };
     provide_context(context);
 
-    let requested = requested_schedule_fragment();
     let auto_opened_schedule = RwSignal::new(None::<(Uuid, String)>);
     let auto_tournament_id = tournament_id.clone();
     let auto_tournament = tournament;
@@ -991,7 +972,7 @@ pub fn ParticipantScheduleLayout(
             auto_opened_schedule.set(None);
             return;
         }
-        let Some(slot_id) = requested.get() else {
+        let Some(SlotFragment::OpenSchedule(slot_id)) = fragment.get() else {
             auto_opened_schedule.set(None);
             return;
         };

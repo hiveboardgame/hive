@@ -1,5 +1,7 @@
 #[cfg(feature = "ssr")]
 use crate::security::csrf::ensure_document_token;
+#[cfg(all(feature = "ssr", feature = "split-routes"))]
+use crate::{common::request_locale, i18n::*};
 use leptos::prelude::*;
 use leptos_meta::{HashedStylesheet, MetaTags};
 
@@ -12,6 +14,34 @@ pub fn DocumentShell(
 ) -> impl IntoView {
     #[cfg(feature = "ssr")]
     ensure_document_token();
+
+    // Keep recovery outside the app so it is usable even if hydration panics.
+    #[cfg(all(feature = "ssr", feature = "split-routes"))]
+    let recovery = {
+        let locale = use_context::<leptos_actix::Request>()
+            .as_ref()
+            .map(|request| request_locale(request))
+            .unwrap_or_default();
+        view! {
+            <dialog
+                id="hive-route-load-error"
+                aria-labelledby="hive-route-load-error-title"
+                class="p-5 m-auto ui-panel ui-app-background max-w-[min(90vw,24rem)] backdrop:bg-black/50"
+            >
+                <p id="hive-route-load-error-title" class="mb-4 font-semibold" lang="en">
+                    "Hive could not load this page."
+                </p>
+                <button
+                    type="button"
+                    class="py-2 px-3 font-semibold rounded bg-even-light dark:bg-app-dark"
+                >
+                    {td_string!(locale, common.refresh)}
+                </button>
+            </dialog>
+        }
+    };
+    #[cfg(not(all(feature = "ssr", feature = "split-routes")))]
+    let recovery = ();
 
     view! {
         <!DOCTYPE html>
@@ -35,7 +65,7 @@ pub fn DocumentShell(
                 <MetaTags />
                 <HashedStylesheet options=leptos_options id="leptos" />
             </head>
-            <body>{children()}</body>
+            <body>{children()}{recovery}</body>
         </html>
     }
 }

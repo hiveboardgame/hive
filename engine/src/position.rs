@@ -1,13 +1,7 @@
 use crate::{board::Board, direction::Direction, game_error::GameError, piece::Piece};
-use lazy_static::lazy_static;
-use regex::Regex;
+use pest::unicode::DECIMAL_NUMBER;
 use serde::{Deserialize, Serialize};
 use std::fmt;
-
-lazy_static! {
-    static ref RE: Regex =
-        Regex::new(r"([-/\\]?)([wb][ABGMLPSQ]\d?)([-/\\]?)").expect("This regex should compile");
-}
 
 /// Position represented via [odd-r horizontal](https://www.redblobgames.com/grids/hexagons/#coordinates-offset) coordinates
 #[derive(Debug, PartialEq, Eq, Hash, Clone, Copy, PartialOrd, Ord, Deserialize, Serialize)]
@@ -99,44 +93,40 @@ impl Position {
             return Ok(Position::initial_spawn_position());
         }
 
-        if let Some(cap) = RE.captures(s) {
-            let piece: Piece = cap[2].parse()?;
+        let bytes = s.as_bytes();
+        let piece_start = bytes.windows(2).position(|pair| {
+            matches!(
+                pair,
+                [
+                    b'w' | b'b',
+                    b'A' | b'B' | b'G' | b'M' | b'L' | b'P' | b'S' | b'Q'
+                ]
+            )
+        });
+        if let Some(start) = piece_start {
+            let bug_end = start + 2;
+            let digit_len = s[bug_end..]
+                .chars()
+                .next()
+                .filter(|&digit| DECIMAL_NUMBER(digit))
+                .map_or(0, char::len_utf8);
+            let end = bug_end + digit_len;
+            let piece: Piece = s[start..end].parse()?;
             if let Some(mut position) = board.position_of_piece(piece) {
-                if !cap[1].is_empty() {
-                    match &cap[1] {
-                        "\\" => {
-                            position = position.to(Direction::NW);
-                        }
-                        "-" => {
-                            position = position.to(Direction::W);
-                        }
-                        "/" => {
-                            position = position.to(Direction::SW);
-                        }
-                        any => {
-                            return Err(GameError::InvalidDirection {
-                                direction: any.to_string(),
-                            })
-                        }
-                    }
-                }
-                if !cap[3].is_empty() {
-                    match &cap[3] {
-                        "/" => {
-                            position = position.to(Direction::NE);
-                        }
-                        "-" => {
-                            position = position.to(Direction::E);
-                        }
-                        "\\" => {
-                            position = position.to(Direction::SE);
-                        }
-                        any => {
-                            return Err(GameError::InvalidDirection {
-                                direction: any.to_string(),
-                            })
-                        }
-                    }
+                let before = match bytes[..start].last() {
+                    Some(b'\\') => Some(Direction::NW),
+                    Some(b'-') => Some(Direction::W),
+                    Some(b'/') => Some(Direction::SW),
+                    _ => None,
+                };
+                let after = match bytes.get(end) {
+                    Some(b'/') => Some(Direction::NE),
+                    Some(b'-') => Some(Direction::E),
+                    Some(b'\\') => Some(Direction::SE),
+                    _ => None,
+                };
+                for direction in [before, after].into_iter().flatten() {
+                    position = position.to(direction);
                 }
                 return Ok(position);
             }
@@ -151,6 +141,18 @@ impl Position {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_both_direction_markers_with_a_unicode_digit() {
+        let mut board = Board::new();
+        let origin = Position::initial_spawn_position();
+        board.insert(origin, "wQ".parse().unwrap(), true);
+
+        assert_eq!(
+            Position::from_string("prefix -wQ١/ suffix", &board).unwrap(),
+            origin.to(Direction::W).to(Direction::NE)
+        );
+    }
 
     #[test]
     fn tests_direction_and_to() {

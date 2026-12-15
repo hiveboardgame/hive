@@ -22,8 +22,11 @@ If this checkout already has a directory override, remove it with
 
 #### 2. Install Leptos
 ```sh
-cargo install cargo-leptos
+cargo install --locked --version "$(cat .cargo/cargo-leptos-version)" cargo-leptos
+cargo leptos --version
 ```
+
+Check that `cargo leptos --version` matches `.cargo/cargo-leptos-version`.
 
 #### 3. Install and Setup PostgreSQL
 - Follow the installation instructions for your OS ([example for Arch Linux](https://wiki.archlinux.org/title/PostgreSQL)).
@@ -178,9 +181,9 @@ If you get an error of the form
       this binary schema version: 0.2.95
  
 ```
-That means that the Cargo.lock file was built with a different version of cargo-leptos than your current one.
-You have two options to fix this. 
-Either update cargo-leptos as the lock file was probably created by a newer version than you have or delete the lock file.
+The `wasm-bindgen` executable must match the version in `Cargo.lock`. Use the
+pinned cargo-leptos from step 2 to select the matching executable, and check for
+an older `wasm-bindgen` on your `PATH` if the error persists.
 
 ## License
 This source code with the exception of the graphics is licensed under the GNU

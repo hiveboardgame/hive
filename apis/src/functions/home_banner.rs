@@ -1,15 +1,21 @@
-use crate::{responses::HomeBanner, security::csrf::CsrfClient};
+use crate::{
+    responses::{HomeBanner, RenderedHomeBanner},
+    security::csrf::CsrfClient,
+};
 use leptos::prelude::*;
 
 #[server(client = CsrfClient)]
-pub async fn get() -> Result<Option<HomeBanner>, ServerFnError> {
-    use crate::functions::db::pool;
+pub async fn get() -> Result<Option<RenderedHomeBanner>, ServerFnError> {
+    use crate::{common::render_banner_markdown, functions::db::pool};
     use db_lib::{get_conn, models};
     let pool = pool().await?;
     let mut conn = get_conn(&pool).await?;
     let banner = models::HomeBanner::get(&mut conn).await?;
-    let banner = HomeBanner::from_model(banner);
-    Ok(banner)
+    Ok(banner.display.then(|| RenderedHomeBanner {
+        title: banner.title,
+        content_html: render_banner_markdown(&banner.content),
+        starts_at: banner.starts_at,
+    }))
 }
 
 #[server(client = CsrfClient)]

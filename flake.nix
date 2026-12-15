@@ -25,6 +25,23 @@
         pkgs = import nixpkgs {
           inherit system overlays;
         };
+        rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+        # The locked cargo-leptos dependencies need a newer compiler than pinned nixpkgs.
+        rustPlatform = pkgs.makeRustPlatform {
+          cargo = rustToolchain;
+          rustc = rustToolchain;
+        };
+        cargo-leptos = (pkgs.cargo-leptos.override { inherit rustPlatform; }).overrideAttrs (finalAttrs: _: {
+          version = pkgs.lib.removeSuffix "\n" (builtins.readFile ./.cargo/cargo-leptos-version);
+          src = pkgs.fetchCrate {
+            inherit (finalAttrs) pname version;
+            hash = "sha256-Qn5X8n5AWR9tBiyifjtu+uUEqdtc1RvbH4S71jXJeBg=";
+          };
+          cargoDeps = rustPlatform.fetchCargoVendor {
+            inherit (finalAttrs) pname version src;
+            hash = "sha256-LDD7C1QrCDG63+HnyMYa7cpBszhdJkj+PoccgVkBZr8=";
+          };
+        });
         nokamute = pkgs.callPackage (pkgs.fetchFromGitHub {
           owner = "frisoft";
           repo = "nokamute";
@@ -150,7 +167,7 @@
               # Only for clients/python: the bot client and its one dependency.
               (python3.withPackages (ps: [ ps.websockets ]))
               # nokamute # The AI used by hive-hydra - temporarily disabled due to darwin SDK issue
-              ((rust-bin.fromRustupToolchainFile ./rust-toolchain.toml).override (toolchain: {
+              (rustToolchain.override (toolchain: {
                 extensions = toolchain.extensions ++ [ "rust-src" "rust-analyzer" ];
               }))
             ]

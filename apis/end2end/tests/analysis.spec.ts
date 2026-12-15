@@ -12,6 +12,7 @@ import {
 } from "../support/game/board";
 import { boardPositions, openingFile } from "../support/game/opening";
 import { historyStep } from "../support/game/history";
+import { expectHydrated } from "../support/browser/hydration";
 import { test, expect } from "../support/fixtures";
 import {
   currentNode,
@@ -23,6 +24,21 @@ import {
   uploadOpening,
 } from "../support/analysis";
 import { activate, center, mouseDrag, mousePan, withChromiumTouch } from "../support/gestures";
+
+test("a cold analysis link shows a missing game error", { tag: "@smoke" }, async ({ page }) => {
+  const account = page.waitForResponse(
+    response => /\/api\/get_account\d+$/.test(response.url()) && response.ok(),
+  );
+  // When the release is split, let the account request finish before the view module arrives.
+  await page.route(/\/pkg\/split_render_game_[^/]+\.wasm$/, async route => {
+    await account;
+    await route.continue();
+  });
+  await page.goto("/analysis/nonexistent-game");
+  await account;
+  await expectHydrated(page);
+  await expect(page.getByRole("status").filter({ hasText: "Could not load analysis" })).toBeVisible();
+});
 
 test("Analysis input, history, and branches keep board and reserve synchronized", { tag: "@interaction" }, async ({ page, hasTouch }) => {
   await loadOpening(page);

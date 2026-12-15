@@ -16,7 +16,7 @@ pub use account::AccountResponse;
 pub use challenge::{create_challenge_handler, ChallengeResponse};
 pub use game::{GameBatchResponse, GameResponse, GameTournamentSummary};
 pub use heartbeat::HeartbeatResponse;
-pub use home_banner::HomeBanner;
+pub use home_banner::{HomeBanner, RenderedHomeBanner};
 pub use notification_preferences::NotificationPreferencesResponse;
 pub use opening_explorer::ExplorerResponse;
 pub use profile_tournaments::{

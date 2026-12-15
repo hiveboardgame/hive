@@ -14,7 +14,6 @@ use db_lib::{
 };
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
-use server_fn::codec;
 use shared_types::BioModeration;
 #[cfg(any(feature = "ssr", test))]
 use shared_types::MAX_BIO_LENGTH;
@@ -50,7 +49,7 @@ fn validate_bio(bio: String) -> Result<String, ServerFnError> {
     Ok(bio.trim().to_string())
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn get_player_details(user_id: Uuid) -> Result<ProfileDetails, ServerFnError> {
     let pool = pool().await?;
     let mut conn = get_conn(&pool).await.map_err(profile_error)?;
@@ -72,7 +71,7 @@ pub async fn get_player_details(user_id: Uuid) -> Result<ProfileDetails, ServerF
         .unwrap_or_default())
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn set_profile_flag(flag: Option<String>) -> Result<Option<String>, ServerFnError> {
     let user_id = uuid().await?;
     if flag
@@ -100,7 +99,7 @@ pub async fn save_profile_bio(bio: String) -> Result<(), ServerFnError> {
         .map_err(profile_error)
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn moderate_profile_bio(
     user_id: Uuid,
     operation: BioModeration,
