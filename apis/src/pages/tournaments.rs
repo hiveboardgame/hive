@@ -20,7 +20,7 @@ use crate::{
 };
 use leptos::{either::Either, prelude::*};
 use leptos_router::{
-    components::{Redirect, A},
+    components::{Outlet, Redirect, A},
     hooks::{use_location, use_navigate},
     location::{State, Url},
     NavigateOptions,
@@ -28,6 +28,24 @@ use leptos_router::{
 use leptos_use::{use_timeout_fn, UseTimeoutFnReturn};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+#[derive(Clone, Copy)]
+pub(crate) enum TournamentBrowseView {
+    Layout,
+    List(TournamentCategory),
+}
+
+pub(super) fn render_tournament_browse(page: TournamentBrowseView) -> AnyView {
+    match page {
+        TournamentBrowseView::Layout => view! {
+            <Tournaments>
+                <Outlet />
+            </Tournaments>
+        }
+        .into_any(),
+        TournamentBrowseView::List(category) => view! { <TournamentList category /> }.into_any(),
+    }
+}
 
 fn tournament_tab_class(active: bool) -> &'static str {
     if active {

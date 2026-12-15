@@ -42,6 +42,8 @@ jobs:
               parts = path.split("/")
               if parts[-1] in ("Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml") or ".cargo" in parts:
                   return True
+              if path == "scripts/lib.sh":
+                  return True
               if path.startswith(("scripts/", "hive-hydra/", "docs/")):
                   return False
               if path in ("apis/README.md", "apis/end2end/README.md") or (len(parts) == 1 and path.endswith(".md")):
@@ -82,11 +84,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      CARGO_LEPTOS_VERSION: "0.3.7"
       CARGO_TARGET_DIR: ${{ github.workspace }}/.cargo/target
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
       PLAYWRIGHT_SITE_ROOT: target/e2e-site
+      PLAYWRIGHT_APP_BIN: ${{ github.workspace }}/.cargo/target/release/apis
       TEST_DATABASE_URL: postgres://hive-e2e:hive-e2e@127.0.0.1/hive-e2e-test-control
       PLAYWRIGHT_FULL_MATRIX: ${{ inputs.full_matrix && '1' || '0' }}
     steps:
@@ -110,7 +112,7 @@ jobs:
         uses: actions/cache/restore@v6.1.0
         with:
           path: ~/.cargo/bin/cargo-leptos
-          key: cargo-leptos-v1-ubuntu-24.04-${{ runner.arch }}-${{ env.CARGO_LEPTOS_VERSION }}-${{ hashFiles('rust-toolchain.toml') }}
+          key: cargo-leptos-v1-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('.cargo/cargo-leptos-version', 'rust-toolchain.toml') }}
       - name: Cache Rust dependencies and frontend tools
         uses: Swatinem/rust-cache@v2.9.2
         with:
@@ -123,7 +125,7 @@ jobs:
           cache-on-failure: true
       - name: Install cargo-leptos on a cache miss
         if: steps.cargo-leptos-cache.outputs.cache-hit != 'true'
-        run: cargo install cargo-leptos --locked --version "$CARGO_LEPTOS_VERSION"
+        run: cargo install cargo-leptos --locked --version "$(cat .cargo/cargo-leptos-version)"
       - name: Save cargo-leptos
         if: steps.cargo-leptos-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6.1.0
@@ -136,17 +138,38 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium firefox webkit
           npm run typecheck
-      - name: Build the SSR app, hydration assets, and fixture tool
+      - name: Build the split release and fixture tool
         run: |
-          env -u LEPTOS_WATCH LEPTOS_SITE_ROOT=target/e2e-site cargo leptos build --server-only
-          env -u LEPTOS_WATCH LEPTOS_SITE_ROOT=target/e2e-site \
-            CARGO_PROFILE_WASM_RELEASE_DEBUG_ASSERTIONS=true \
-            CARGO_PROFILE_WASM_RELEASE_STRIP=symbols \
-            RUSTFLAGS='-Z threads=8 --cfg erase_components' \
-            cargo leptos build --release --frontend-only
+          # Keep development cookies in both binaries for the loopback HTTP runner.
+          env -u LEPTOS_WATCH LEPTOS_SITE_ROOT="$PLAYWRIGHT_SITE_ROOT" \
+            CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true \
+            CARGO_PROFILE_WASM_RELEASE_DEBUG_ASSERTIONS=true bash -c '. scripts/lib.sh; build_release'
           cargo build -p db --features test-fixtures --bin hive-e2e
           cargo test -p db --features test-fixtures --bin hive-e2e
-          llvm-strip --strip-all "$CARGO_TARGET_DIR/debug/apis" "$CARGO_TARGET_DIR/debug/hive-e2e"
+          llvm-strip --strip-all "$CARGO_TARGET_DIR/debug/hive-e2e"
+      - name: Check the split WASM size budget
+        env:
+          # Measured on the debug-assertions build the browser tests need, so it overstates the shipped size.
+          ENTRY_WASM_BROTLI_BUDGET: "1550000"
+        run: |
+          shopt -s nullglob
+          entry=("$PLAYWRIGHT_SITE_ROOT"/pkg/HiveGame.*.wasm.br)
+          split=("$PLAYWRIGHT_SITE_ROOT"/pkg/split_*.wasm)
+          if (( ${#entry[@]} != 1 || ${#split[@]} == 0 )); then
+            echo '::error::Expected one Brotli entry WASM and at least one split WASM module.'
+            exit 1
+          fi
+          manifests=("$PLAYWRIGHT_SITE_ROOT"/pkg/__wasm_split_manifest.*.json)
+          if (( ${#manifests[@]} != 1 )) || ! grep -q '"render_game_' "${manifests[0]}"; then
+            echo '::error::The split manifest has no render_game_ module, so the service worker could not prefetch gameplay.'
+            exit 1
+          fi
+          bytes=$(stat -c %s "${entry[0]}")
+          echo "Brotli entry WASM is $bytes bytes. Found ${#split[@]} split modules."
+          if (( bytes == 0 || bytes > ENTRY_WASM_BROTLI_BUDGET )); then
+            echo "::error::The Brotli entry WASM must be between 1 and $ENTRY_WASM_BROTLI_BUDGET bytes."
+            exit 1
+          fi
       - name: Run browser tests with a disposable database
         working-directory: apis/end2end
         run: |

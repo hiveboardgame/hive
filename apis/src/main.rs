@@ -178,10 +178,7 @@ async fn main() -> std::io::Result<()> {
     jobs::push_device_sweep(pool.clone());
     jobs::email_drain(pool.clone(), email::EmailConfig::from_env());
     jobs::email_cleanup(pool.clone());
-    let pwa_manifest = PwaManifest::from_site_root(
-        &conf.leptos_options.site_root,
-        conf.leptos_options.hash_files,
-    );
+    let pwa_manifest = PwaManifest::from_options(&conf.leptos_options);
 
     println!("listening on http://{}", addr);
 

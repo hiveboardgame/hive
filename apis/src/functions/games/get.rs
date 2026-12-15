@@ -1,5 +1,4 @@
 use crate::{
-    functions::games::get::server_fn::codec,
     responses::{GameBatchResponse, GameResponse, RatingHistoryResponse},
     security::csrf::CsrfClient,
 };
@@ -7,7 +6,7 @@ use leptos::prelude::*;
 use shared_types::{GameId, GameSpeed, GamesQueryOptions};
 use uuid::Uuid;
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn get_game_from_nanoid(game_id: GameId) -> Result<GameResponse, ServerFnError> {
     use crate::functions::db::pool;
     use db_lib::{get_conn, models::Game};
@@ -21,7 +20,7 @@ pub async fn get_game_from_nanoid(game_id: GameId) -> Result<GameResponse, Serve
         .map_err(ServerFnError::new)
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn get_batch_from_options(
     options: GamesQueryOptions,
 ) -> Result<GameBatchResponse, ServerFnError> {
@@ -34,7 +33,7 @@ pub async fn get_batch_from_options(
         .map_err(ServerFnError::new)
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn get_rating_history_resource(
     user_id: Uuid,
     game_speed: GameSpeed,

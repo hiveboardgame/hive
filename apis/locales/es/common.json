@@ -27,6 +27,7 @@
     "decline": "Rechazar",
     "reject": "Rechazar",
     "refresh": "Actualizar",
+    "route_load_failed": "Hive no pudo cargar esta página.",
     "apply": "Aplicar",
     "clear": "Limpiar",
     "any": "Cualquiera",

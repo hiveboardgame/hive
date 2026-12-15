@@ -18,6 +18,7 @@ pub mod push_metrics;
 #[cfg(feature = "ssr")]
 pub mod pwa;
 pub mod realtime_games;
+mod rpc;
 pub mod schedules;
 pub mod telemetry;
 pub mod tournaments;

@@ -1,7 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { access, cp, mkdir, realpath, rm } from "node:fs/promises";
+import { access, cp, mkdir, readdir, realpath, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { once } from "node:events";
 import path from "node:path";
@@ -50,16 +50,23 @@ try {
       || !controlURL.pathname.split(/[-_/]/).includes("test")) {
     throw new Error("TEST_DATABASE_URL must select this instance's dedicated local test database.");
   }
-  await Promise.all([access(application), access(fixtures), access(path.join(sourceSite, "pkg/HiveGame.js"))]);
-  // Keep the running watcher's assets untouched and remove only non-executable symbols.
-  // Leptos's debug name section alone can exceed 250 MB and exhaust WebKit on startup.
+  const packageFiles = await readdir(path.join(sourceSite, "pkg")).catch(() => {
+    throw new Error(`No built site at ${sourceSite}/pkg: build the site first.`);
+  });
+  const hashed = packageFiles.some(file => /^HiveGame\.[\w-]+\.wasm$/.test(file));
+  const split = packageFiles.some(file => /^split_.*\.wasm$/.test(file));
+  const metadata = hashed ? path.join(path.dirname(application), "hash.txt") : path.join(sourceSite, "pkg/HiveGame.js");
+  await Promise.all([access(application), access(fixtures), access(metadata)]);
   const sourceWasm = path.join(sourceSite, "pkg/HiveGame.wasm");
-  await cp(sourceSite, site, { recursive: true, filter: source => source !== sourceWasm });
-  try {
-    await promisify(execFile)("llvm-strip", ["--strip-all", sourceWasm, "-o", path.join(site, "pkg/HiveGame.wasm")]);
-  } catch (error) {
-    if (error.code === "ENOENT") throw new Error("llvm-strip is required for browser tests. Install LLVM and add its bin directory to PATH, or use the flake dev shell.");
-    throw error;
+  await cp(sourceSite, site, { recursive: true, filter: source => hashed || source !== sourceWasm });
+  if (!hashed) {
+    // Keep the watcher's files untouched and remove debug symbols from the dev snapshot.
+    try {
+      await promisify(execFile)("llvm-strip", ["--strip-all", sourceWasm, "-o", path.join(site, "pkg/HiveGame.wasm")]);
+    } catch (error) {
+      if (error.code === "ENOENT") throw new Error("llvm-strip is required for browser tests. Install LLVM and add its bin directory to PATH, or use the flake dev shell.");
+      throw error;
+    }
   }
   const administrator = new Client({ connectionString: controlURL.href, connectionTimeoutMillis: 5000 });
   try {
@@ -83,6 +90,7 @@ try {
     JWT_SECRET_KEY: randomBytes(64).toString("hex"),
     LEPTOS_SITE_ADDR: `127.0.0.1:${port}`,
     LEPTOS_SITE_ROOT: site,
+    LEPTOS_HASH_FILES: String(hashed),
     WS_TELEMETRY_INTERVAL_SECS: "0",
     VAPID_PRIVATE_KEY: "",
     LETTERMINT_API_KEY: "",
@@ -117,7 +125,14 @@ try {
     testProcess = spawn(process.execPath, [path.join(directory, "node_modules/@playwright/test/cli.js"), "test", ...process.argv.slice(2)], {
       cwd: directory,
       stdio: "inherit",
-      env: { ...process.env, PLAYWRIGHT_RUN_ID: runId, PLAYWRIGHT_BASE_URL: baseURL, PLAYWRIGHT_DATABASE_URL: databaseURL.href, PLAYWRIGHT_FIXTURE_BIN: fixtures },
+      env: {
+        ...process.env,
+        PLAYWRIGHT_RUN_ID: runId,
+        PLAYWRIGHT_BASE_URL: baseURL,
+        PLAYWRIGHT_DATABASE_URL: databaseURL.href,
+        PLAYWRIGHT_FIXTURE_BIN: fixtures,
+        PLAYWRIGHT_SPLIT_RELEASE: split ? "1" : "0",
+      },
     });
     const [code] = await once(testProcess, "exit");
     exitCode = interrupted ? 130 : code ?? 1;

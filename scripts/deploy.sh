@@ -134,7 +134,8 @@ else
     fi
 
     echo "→ Building ${SHA:0:12} in $BUILD_DIR..."
-    (cd "$BUILD_DIR" && nice -n 10 env LEPTOS_HASH_FILES=true HIVE_RELEASE_SHA="$SHA" cargo leptos build -rP)
+    (cd "$BUILD_DIR" && nice -n 10 env HIVE_RELEASE_SHA="$SHA" \
+        bash -c '. scripts/lib.sh; build_release')
 
     BINARY="$BUILD_DIR/.cargo/target/release/apis"
     HASH_FILE="$BUILD_DIR/.cargo/target/release/hash.txt"

@@ -6,8 +6,7 @@ use crate::components::layouts::legal_page::{
 };
 use leptos::prelude::*;
 
-#[component]
-pub fn Privacy() -> impl IntoView {
+pub(super) fn privacy_content() -> impl IntoView {
     view! {
         <LegalPage
             title="Privacy Policy"

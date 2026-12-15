@@ -125,3 +125,29 @@ test("runner diagnoses an unset test database before starting resources", { time
   assert.match(output, /TEST_DATABASE_URL/);
   assert.doesNotMatch(output, /Invalid URL/);
 });
+
+test("runner requires hash.txt beside the application for hashed release assets", { timeout: 10_000 }, async () => {
+  assert.ok(process.env.TEST_DATABASE_URL, "select the native test environment before checking the runner");
+  const temporary = await mkdtemp(path.join(tmpdir(), "hive-runner-hashed-"));
+  try {
+    const application = path.join(temporary, "application");
+    const sourceSite = path.join(temporary, "site");
+    await mkdir(path.join(sourceSite, "pkg"), { recursive: true });
+    await writeFile(application, "");
+    await writeFile(path.join(sourceSite, "pkg/HiveGame.0123abcd.wasm"), Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]));
+    const child = spawn(process.execPath, [path.join(directory, "run.mjs")], {
+      cwd: directory,
+      env: { ...process.env, PLAYWRIGHT_APP_BIN: application, PLAYWRIGHT_FIXTURE_BIN: application, PLAYWRIGHT_SITE_ROOT: sourceSite },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    child.stdout.on("data", chunk => { output += chunk.toString(); });
+    child.stderr.on("data", chunk => { output += chunk.toString(); });
+    const [code, signal] = await once(child, "close");
+    assert.equal(signal, null);
+    assert.equal(code, 1, output);
+    assert.match(output, /hash\.txt/);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});

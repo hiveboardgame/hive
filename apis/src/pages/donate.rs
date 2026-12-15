@@ -2,18 +2,14 @@ use leptos::prelude::*;
 
 use crate::{
     common::{KOFI_URL, PATREON_URL},
-    components::{
-        layouts::{page_header::PageHeader, page_shell::PageShell},
-        molecules::panel::Panel,
-    },
+    components::{layouts::page_header::PageHeader, molecules::panel::Panel},
     i18n::*,
 };
 
-#[component]
-pub fn Donate() -> impl IntoView {
+pub(super) fn donate_content() -> impl IntoView {
     let i18n = use_i18n();
     view! {
-        <PageShell>
+        <>
             <PageHeader
                 title=move || { t_string!(i18n, donate.title) }
                 subtitle=move || { t_string!(i18n, donate.subtitle) }
@@ -51,6 +47,6 @@ pub fn Donate() -> impl IntoView {
             <p class="text-sm text-center text-gray-600 dark:text-gray-300">
                 {t!(i18n, donate.small_team_blurb)}
             </p>
-        </PageShell>
+        </>
     }
 }

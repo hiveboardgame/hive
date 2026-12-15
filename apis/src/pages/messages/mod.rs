@@ -1,14 +1,13 @@
 mod actions;
 mod catalog;
 mod layout;
+mod page;
 mod routes;
 mod sidebar;
 mod thread;
 
-pub use layout::MessagesLayout;
-pub use routes::{MessagesDmThread, MessagesGameThread, MessagesTournamentThread};
-pub use thread::{MessagesGlobalThread, MessagesIndex};
-
+pub(super) use page::render_messages;
+pub(crate) use page::MessagesPage;
 use shared_types::{GameId, GameThread, TournamentId};
 
 // Messages hub: /message routes are the source of truth for the open thread.

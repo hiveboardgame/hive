@@ -1,3 +1,7 @@
+use super::{
+    game_search::GameSearch,
+    route_views::{deferred_route, grouped_route},
+};
 use crate::{
     common::{login_redirect_url, with_query},
     components::{
@@ -12,7 +16,12 @@ use crate::{
             profile_flag::ProfileFlag,
             user_identity::UserIdentity,
         },
-        organisms::{games_filter::GamesFilter, stats::Stats},
+        organisms::{
+            display_games::DisplayGames,
+            games_filter::GamesFilter,
+            profile_tournaments::ProfileTournaments,
+            stats::Stats,
+        },
     },
     functions::users::{get_profile, player_profile::get_player_details},
     i18n::*,
@@ -22,15 +31,20 @@ use crate::{
         AuthContext,
         AuthIdentity,
     },
+    responses::UserResponse,
 };
 use leptos::{either::Either, html, prelude::*};
 use leptos_router::{
+    components::Outlet,
     hooks::{use_location, use_navigate, use_params},
     params::Params,
     NavigateOptions,
 };
 use leptos_use::use_element_bounding;
 use shared_types::GameProgress;
+
+#[cfg(not(feature = "ssr"))]
+use crate::hydration::{hydration_ready, wait_for_hydration};
 
 fn segments_after_username(path: &str) -> &str {
     path.strip_prefix("/@/")
@@ -103,13 +117,76 @@ pub fn ProfileMe(#[prop(optional)] tab: &'static str) -> impl IntoView {
     view! { <p class="p-4 dark:text-white">{t!(i18n, profile.page.redirecting)}</p> }
 }
 
-#[component]
-pub fn ProfileView(children: ChildrenFn) -> impl IntoView {
-    let params = use_params::<UsernameParams>();
-    let username =
-        move || params.with(|p| p.as_ref().map(|p| p.username.clone()).unwrap_or_default());
-    let user = LocalResource::new(move || get_profile(username()));
+#[derive(Clone, Copy)]
+struct ProfileRoute(LocalResource<Result<UserResponse, ServerFnError>>);
 
+impl ProfileRoute {
+    fn new() -> Self {
+        let params = use_params::<UsernameParams>();
+        let username =
+            move || params.with(|p| p.as_ref().map(|p| p.username.clone()).unwrap_or_default());
+        #[cfg(not(feature = "ssr"))]
+        let ready = hydration_ready();
+        Self(LocalResource::new(move || {
+            let username = username();
+            async move {
+                let profile = get_profile(username).await;
+                #[cfg(not(feature = "ssr"))]
+                wait_for_hydration(ready).await;
+                profile
+            }
+        }))
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ProfilePage {
+    Archive,
+    Layout(ProfileRoute),
+    Tab(ProfileTab),
+}
+
+#[cfg_attr(feature = "split-routes", leptos::lazy)]
+fn render_profile(page: ProfilePage) -> AnyView {
+    match page {
+        ProfilePage::Archive => view! { <GameSearch /> }.into_any(),
+        ProfilePage::Layout(ProfileRoute(user)) => view! {
+            <ProfileView user>
+                <Outlet />
+            </ProfileView>
+        }
+        .into_any(),
+        ProfilePage::Tab(ProfileTab::Games(progress)) => {
+            view! { <DisplayGames tab_view=progress /> }.into_any()
+        }
+        ProfilePage::Tab(ProfileTab::Tournaments) => view! { <ProfileTournaments /> }.into_any(),
+    }
+}
+
+deferred_route!(
+    pub(crate) profile_view for ProfileRoute,
+    render_profile,
+    __preload_render_profile,
+    ProfilePage::Layout
+);
+
+fn profile_route(page: ProfilePage) -> impl leptos_router::ChooseView {
+    grouped_route!(render_profile, __preload_render_profile, page)
+}
+
+pub(crate) fn profile_tab_view(tab: ProfileTab) -> impl leptos_router::ChooseView {
+    profile_route(ProfilePage::Tab(tab))
+}
+
+pub(crate) fn archive_view() -> impl leptos_router::ChooseView {
+    profile_route(ProfilePage::Archive)
+}
+
+#[component]
+fn ProfileView(
+    children: ChildrenFn,
+    user: LocalResource<Result<UserResponse, ServerFnError>>,
+) -> impl IntoView {
     let games_container_ref = NodeRef::<html::Div>::new();
     let bounding = use_element_bounding(games_container_ref);
     let location = use_location();

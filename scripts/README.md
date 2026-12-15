@@ -190,13 +190,49 @@ Run as `drone` only; the scripts refuse other users.
 
 Logs: `journalctl -u hive@blue -u hive@green -f`.
 
+### Release build options
+
+The build needs the `cargo-leptos` version pinned in `.cargo/cargo-leptos-version`, which a host
+running an older release cannot preflight yet: install it before the first deploy of this build;
+`build_release` and `preflight.sh` refuse any other. Install it with
+`cargo install --locked --version "$(cat .cargo/cargo-leptos-version)" cargo-leptos`.
+
+From the checkout root, use the shared release build command to create the server
+binary and hashed, precompressed site assets. The default build runs its phases
+in sequence so they can share the host's CPU and memory budget.
+
+```bash
+bash -c 'source scripts/lib.sh && build_release'
+```
+
+On a build host with capacity for two Cargo processes, set
+`HIVE_RELEASE_PARALLEL=1` to overlap the native and frontend phases. It needs bash 4.3 or newer and falls back to the sequential build on older shells.
+`CARGO_BUILD_JOBS` limits each Cargo process; on a host with about 35 CPUs, 16 jobs per
+process worked well.
+
+```bash
+HIVE_RELEASE_PARALLEL=1 CARGO_BUILD_JOBS=16 bash -c 'source scripts/lib.sh && build_release'
+```
+
+`flake.nix` pins `cargo-leptos` to the same version file, but its two hashes do not follow
+it. After changing the version, rebuild the dev shell and copy the hashes Nix reports.
+
+Release builds use Binaryen's `-Oz` by default. Add the following environment
+setting to either command for a smaller package with a longer optimization pass.
+
+```bash
+export LEPTOS_WASM_OPT_FEATURES=-Oz,--converge,--enable-bulk-memory,--enable-nontrapping-float-to-int
+```
+
 ## Rollback
 
 Starts `releases/previous` on the idle slot and flips to it, with the same handoff as a
 deploy. Refuses (unless `--force`) if any migration applied in the database that the previous
 release does not know looks destructive, including migrations applied by a deploy that
 failed later. A failed deploy never touches `previous`, so it stays a valid target.
-Afterwards `deploy.sh` refuses to ship the rolled-back commit again: push a fix or a revert
+Browser tabs loaded from the newer release send MessagePack to the binary server functions,
+which a release from before the MessagePack change cannot decode, and a banner response
+without `content_html` that this release's tabs expect; those tabs need a reload after such a rollback. Afterwards `deploy.sh` refuses to ship the rolled-back commit again: push a fix or a revert
 first (or set `REDEPLOY_ROLLED_BACK=1`).
 
 ## Rules
@@ -218,9 +254,16 @@ first (or set `REDEPLOY_ROLLED_BACK=1`).
   upgrades with 503 and clients retry (2s, then 4s). Everyone ends up on the new slot after
   the old one has stopped, so every move made through the old slot is already in the
   database when they load state. Expect a 2–6s "connecting" spinner.
-- nginx serves `/pkg/` from both slots, so a page rendered by the old release still finds
-  its bundle after the flip (not at the bootstrap flip: a tab caught mid-load then needs
-  a refresh).
+- nginx sends `/pkg/` to the active app for Brotli and gzip negotiation. Its disk fallback
+  looks in both slots (gzip only), so a page rendered by the previous release can still fetch
+  its modules after the flip. A tab caught mid-load during the initial bootstrap may need a refresh.
+  The app, not nginx, now serves these immutable files, so a cold-cache rush right after a
+  deploy shares one process with websocket traffic. Add an nginx `proxy_cache` for `/pkg/` if
+  that shows up in latency.
+- **Install the new nginx site before the first deploy of this build.** Smoke fails unless
+  `/pkg/` reaches the app and answers `Content-Encoding: br`; `preflight.sh` fails while the
+  site still serves `/pkg/` straight from disk. Copy `scripts/nginx/sites-enabled-default.example`
+  to `/etc/nginx/sites-available/default` and `sudo nginx -t && sudo nginx -s reload`, then deploy.
 - `hive-hydra` talks to `http://localhost:3999`, which follows the live slot.
 
 ## Recovering

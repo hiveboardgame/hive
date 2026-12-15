@@ -65,15 +65,22 @@ server {
     }
 
     location /pkg/ {
-        root /home/drone/hive/bin;
-        try_files /blue/site$uri /green/site$uri @app;
-        gzip_static on;
+        proxy_pass http://hive_active;
+        proxy_set_header Host $host;
+        proxy_set_header Cookie "";
+        proxy_intercept_errors on;
+        error_page 404 502 503 504 = @pkg_on_disk;
+        proxy_hide_header Cache-Control;
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
-    location @app {
-        proxy_pass http://hive_active;
-        proxy_set_header Host $host;
+    # Keep assets from either slot available during a release handoff.
+    location @pkg_on_disk {
+        root /home/drone/hive/bin;
+        try_files /blue/site$uri /green/site$uri =404;
+        gzip_static on;
+        gzip_vary on;
+        add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
     location / {

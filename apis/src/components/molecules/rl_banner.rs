@@ -2,26 +2,13 @@ use crate::components::{atoms::local_date_time::LocalDateTime, molecules::page_c
 use chrono::{DateTime, Utc};
 use leptos::prelude::*;
 use leptos_icons::*;
-use markdown::{CompileOptions, Options};
 
 #[component]
-pub fn RlBanner(title: String, content: String, starts_at: Option<DateTime<Utc>>) -> impl IntoView {
-    //Unrestricted markdown, allows images
-
-    let markdown_desc = move || {
-        markdown::to_html_with_options(
-            &content,
-            &Options {
-                compile: CompileOptions {
-                    allow_dangerous_html: true,
-                    allow_dangerous_protocol: false,
-                    ..CompileOptions::default()
-                },
-                ..Options::default()
-            },
-        )
-        .unwrap()
-    };
+pub fn RlBanner(
+    title: String,
+    content_html: String,
+    starts_at: Option<DateTime<Utc>>,
+) -> impl IntoView {
     view! {
         <PageCard class="overflow-hidden relative mb-3 text-black dark:text-white xs:mb-4">
             <div class="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-pillbug-teal to-button-dawn" />
@@ -39,7 +26,7 @@ pub fn RlBanner(title: String, content: String, starts_at: Option<DateTime<Utc>>
                             </p>
                         }
                     })}
-                <div class="max-w-none prose dark:prose-invert" inner_html=markdown_desc />
+                <div class="max-w-none prose dark:prose-invert" inner_html=content_html />
             </div>
         </PageCard>
     }

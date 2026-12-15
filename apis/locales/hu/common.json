@@ -27,6 +27,7 @@
     "decline": "Elutasítás",
     "reject": "Elutasítás",
     "refresh": "Frissítés",
+    "route_load_failed": "A Hive nem tudta betölteni ezt az oldalt.",
     "apply": "Alkalmazás",
     "clear": "Törlés",
     "any": "Bármely",
