@@ -1,12 +1,14 @@
 use crate::{
     common::{with_class, MoveInfo},
     components::{
-        molecules::hiveground_stacks::HivegroundStacks,
+        molecules::{hex_grid::HexGridLayer, hiveground_stacks::HivegroundStacks},
         organisms::reserve::SINGLE_ROW_BADGE_SCALE,
     },
     hiveground::{
         build_reserve_render_model,
         build_static_render_model,
+        GridArea,
+        GridSurface,
         HivegroundInteraction,
         HivegroundPaint,
         ReserveInteractivity,
@@ -73,6 +75,14 @@ pub fn PreviewTiles() -> impl IntoView {
         },
     );
     let reserve_pieces = Memo::new(move |_| reserve_model.clone());
+    let grid_ink = expect_context::<Config>().board_grid_ink();
+    let grid_area = Signal::stored(GridArea::around_view_box(
+        PREVIEW_VIEWBOX.0,
+        PREVIEW_VIEWBOX.1,
+        PREVIEW_VIEWBOX.2,
+        PREVIEW_VIEWBOX.3,
+    ));
+    let grid_occupied = Signal::stored(state.board.all_taken_positions().collect());
     let thumbnail_pieces = Memo::new(move |_| build_static_render_model(&state.board));
     let show_stack_height = expect_context::<Config>().show_stack_height();
     let show_reserve_counts = expect_context::<Config>().show_reserve_counts();
@@ -92,6 +102,12 @@ pub fn PreviewTiles() -> impl IntoView {
                 xmlns="http://www.w3.org/2000/svg"
             >
                 <g>
+                    <HexGridLayer
+                        surface=GridSurface::BigBoard
+                        occupied=grid_occupied
+                        area=grid_area
+                        ink=grid_ink
+                    />
                     <HivegroundStacks
                         model=thumbnail_pieces
                         paint

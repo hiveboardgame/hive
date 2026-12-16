@@ -19,6 +19,7 @@ pub mod featured_video;
 pub mod footer;
 pub mod games_filter;
 pub mod header;
+pub mod hex_grid_toggle;
 pub mod history;
 pub mod leaderboard;
 pub mod live_arenas;

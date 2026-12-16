@@ -62,7 +62,7 @@ pub fn AnalysisSidebar(
     let reserve_class =
         "flex flex-col py-1 px-2 rounded border border-black/5 bg-odd-light/70 dark:border-white/10 dark:bg-surface-muted";
     view! {
-        <div class="flex flex-col flex-1 min-h-0 select-none ui-board-side-panel">
+        <div class="flex relative flex-col flex-1 min-h-0 select-none ui-board-side-panel">
             <AnalysisTabList tab />
             <div class="overflow-y-auto flex-grow p-3 min-h-0">
                 <Show when=move || tab() == AnalysisTab::History>

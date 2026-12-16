@@ -115,7 +115,7 @@ pub fn Play() -> impl IntoView {
         if vertical.get() {
             "flex flex-col"
         } else {
-            "grid grid-cols-board xl:grid-cols-board-xl grid-rows-6 pr-2"
+            "grid grid-cols-board xl:grid-cols-board-xl grid-rows-6 pr-2 overflow-x-clip"
         }
     };
     let page_class = move || {
@@ -146,6 +146,15 @@ pub fn Play() -> impl IntoView {
         })
     })
     .into();
+    // The unstarted screen has no panel of its own, so it keeps the page colour.
+    let parent_container_background = move || {
+        if vertical.get() || !show_board.get() {
+            String::new()
+        } else {
+            let bg = config.with(|c| c.tile.get_effective_background_color(c.prefers_dark));
+            format!("background-color: {bg}")
+        }
+    };
 
     //HB handler
     Effect::watch(
@@ -422,7 +431,10 @@ pub fn Play() -> impl IntoView {
 
     view! {
         <div class=page_class style=page_height_style>
-            <div class=move || format!("h-full {}", parent_container_style())>
+            <div
+                class=move || format!("h-full {}", parent_container_style())
+                style=parent_container_background
+            >
                 <Show
                     when=vertical
                     fallback=move || {
@@ -459,6 +471,7 @@ pub fn Play() -> impl IntoView {
 #[component]
 fn BoardOrUnstarted(
     show_board: Signal<bool>,
+    #[prop(optional)] grid_extends_right: bool,
     user_is_player: Signal<bool>,
     white_and_black_ids: Signal<(Option<Uuid>, Option<Uuid>)>,
     game_id: Memo<GameId>,
@@ -480,7 +493,7 @@ fn BoardOrUnstarted(
                 }
             }
         >
-            <Board interaction history_board>
+            <Board interaction history_board grid_extends_right>
                 <ArenaOpeningDeadline class="absolute bottom-2 left-1/2 z-20 w-max rounded-md -translate-x-1/2 max-w-[90%]" />
             </Board>
         </Show>
@@ -499,25 +512,18 @@ fn HorizontalLayout(
     history_board: Memo<HiveBoard>,
 ) -> impl IntoView {
     let vertical = false;
-    let config = expect_context::<Config>().0;
-    let background_style = Signal::derive(move || {
-        let bg = config.with(|c| c.tile.get_effective_background_color(c.prefers_dark));
-        format!("background-color: {bg}")
-    });
     view! {
         <GameInfo extend_tw_classes="relative z-10 col-start-1 row-start-1 col-span-8 self-start overflow-hidden min-w-0 pr-2 pl-4 pt-2 bg-transparent pointer-events-none" />
         <BoardOrUnstarted
             show_board
+            grid_extends_right=true
             user_is_player
             game_id
             white_and_black_ids
             interaction
             history_board
         />
-        <div
-            class="grid grid-cols-2 col-span-2 col-start-9 row-span-full row-start-1 gap-2 p-1 grid-rows-[minmax(min-content,1fr)_repeat(4,minmax(0,1fr))_minmax(min-content,1fr)]"
-            style=background_style
-        >
+        <div class="grid grid-cols-2 col-span-2 col-start-9 row-span-full row-start-1 gap-2 p-1 grid-rows-[minmax(min-content,1fr)_repeat(4,minmax(0,1fr))_minmax(min-content,1fr)]">
             <DisplayTimer placement=Placement::Top vertical />
             <SideboardTabs player_color tab interaction history_board />
             <DisplayTimer placement=Placement::Bottom vertical />

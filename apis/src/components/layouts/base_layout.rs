@@ -3,6 +3,7 @@ use crate::{
         atoms::{og::OG, tile_definitions::TileDefinitions, title::Title},
         molecules::{
             alert::Alert,
+            hex_grid::HexGridDefinitions,
             install_nudge::InstallNudge,
             tournament_ready_popup::TournamentReadyPopup,
             web_push_nudge::WebPushNudge,
@@ -224,6 +225,7 @@ pub fn BaseLayout(children: ChildrenFn) -> impl IntoView {
 
         <Body />
         <TileDefinitions />
+        <HexGridDefinitions />
         <div class=move || {
             format!(
                 "flex-col w-full min-h-screen standalone:min-h-[var(--app-height)] text-xs sm:text-sm touch-manipulation {} {}",

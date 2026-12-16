@@ -4,6 +4,7 @@ mod build;
 mod config;
 mod drag;
 mod flight;
+mod hex_grid;
 mod history;
 mod interaction;
 mod model;
@@ -37,6 +38,20 @@ pub use build::{
 pub use config::ReserveLayout;
 pub use drag::PieceDrag;
 pub use flight::{MoveAnimation, ReserveView, ScreenFrame, ShownFlight};
+pub use hex_grid::{
+    grid_cell_inset,
+    grid_cells_path,
+    grid_cells_path_at,
+    grid_fade_rings,
+    grid_opacity,
+    grid_pattern_cell_centers,
+    grid_pattern_id,
+    grid_pattern_size,
+    GridArea,
+    GridInk,
+    GridSurface,
+    GRID_OUTLINE_STROKE_WIDTH,
+};
 pub use history::selected_history_board;
 pub use interaction::{HivegroundAction, HivegroundActions, HivegroundInteraction};
 pub use model::{

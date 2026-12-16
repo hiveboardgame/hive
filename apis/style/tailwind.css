@@ -424,7 +424,7 @@ html[data-display-mode="standalone"] {
   }
 
   .ui-board-side-panel {
-    @apply overflow-hidden rounded-lg border border-black/10 bg-even-light/95 shadow-sm ring-1 ring-black/5 dark:border-white/10 dark:bg-surface-panel dark:ring-white/10;
+    @apply overflow-hidden rounded-lg border border-black/10 bg-even-light shadow-sm ring-1 ring-black/5 dark:border-white/10 dark:bg-surface-panel dark:ring-white/10;
   }
 
   .ui-board-tab-list {

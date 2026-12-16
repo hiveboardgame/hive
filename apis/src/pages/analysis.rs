@@ -25,6 +25,7 @@ use crate::{
         game_state::{GameStateStore, GameStateStoreFields},
         AuthContext,
         AuthIdentity,
+        Config,
     },
     responses::GameResponse,
 };
@@ -103,6 +104,11 @@ pub fn Analysis() -> impl IntoView {
     let game_state = GameStateStore::new();
     provide_context(game_state);
     let auth_context = expect_context::<AuthContext>();
+    let config = expect_context::<Config>().0;
+    let board_background = Signal::derive(move || {
+        let bg = config.with(|c| c.tile.get_effective_background_color(c.prefers_dark));
+        format!("background-color: {bg}")
+    });
     let history_board = selected_history_board(game_state);
     let params = use_params_map();
     let queries = use_query_map();
@@ -420,7 +426,7 @@ pub fn Analysis() -> impl IntoView {
                 if vertical() {
                     "flex h-full flex-col standalone:min-h-[var(--app-height)]"
                 } else {
-                    "grid min-h-[100dvh] max-h-[100dvh] grid-cols-10 grid-rows-6 pr-1 standalone:min-h-[var(--app-height)] standalone:max-h-[var(--app-height)]"
+                    "grid min-h-[100dvh] max-h-[100dvh] grid-cols-10 grid-rows-6 pr-1 overflow-x-clip standalone:min-h-[var(--app-height)] standalone:max-h-[var(--app-height)]"
                 },
             )
         }>
@@ -485,11 +491,21 @@ pub fn Analysis() -> impl IntoView {
                                     when=vertical
                                     fallback=move || {
                                         view! {
+                                            // Board colour only behind the board and side column, reaching
+                                            // into the page's right padding so the grid has no seam there.
+                                            <div
+                                                class="col-span-full col-start-1 row-span-full row-start-1 -mr-1"
+                                                style=board_background
+                                            />
                                             <div class="grid relative grid-cols-8 col-span-8 col-start-1 grid-rows-6 row-span-6 row-start-1 min-w-0 min-h-0">
-                                                <Board interaction=hiveground_interaction history_board />
+                                                <Board
+                                                    interaction=hiveground_interaction
+                                                    history_board
+                                                    grid_extends_right=true
+                                                />
                                                 <VariationList extend_tw_classes="absolute left-1 top-1 z-20" />
                                             </div>
-                                            <div class="flex flex-col col-span-2 row-span-6 gap-2 my-1 mr-1 min-h-0">
+                                            <div class="flex flex-col col-span-2 col-start-9 row-span-6 row-start-1 gap-2 my-1 mr-1 min-h-0">
                                                 <GameDetailsPanel />
                                                 <AnalysisSidebar
                                                     interaction=hiveground_interaction
