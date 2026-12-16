@@ -1,4 +1,5 @@
 use crate::common::{
+    AnimationSpeed,
     MoveConfirm,
     StackNumberStyle,
     TileDesign,
@@ -83,6 +84,8 @@ pub struct ConfigOpts {
     pub show_reserve_counts: bool,
     #[serde(default)]
     pub stack_number_style: StackNumberStyle,
+    #[serde(default)]
+    pub animation_speed: AnimationSpeed,
 }
 
 impl Default for ConfigOpts {
@@ -106,6 +109,7 @@ impl Default for ConfigOpts {
             show_stack_height: false,
             show_reserve_counts: false,
             stack_number_style: StackNumberStyle::default(),
+            animation_speed: AnimationSpeed::default(),
         }
     }
 }
@@ -121,6 +125,11 @@ impl Config {
     pub fn show_reserve_counts(&self) -> Signal<bool> {
         let config = self.0;
         Signal::derive(move || config.with(|config| config.show_reserve_counts))
+    }
+
+    pub fn animation_speed(&self) -> Signal<AnimationSpeed> {
+        let config = self.0;
+        Signal::derive(move || config.with(|config| config.animation_speed))
     }
 }
 
@@ -177,5 +186,47 @@ mod tests {
         assert!(!decoded.show_stack_height);
         assert!(!decoded.show_reserve_counts);
         assert_eq!(decoded.stack_number_style, StackNumberStyle::Circles);
+        assert_eq!(decoded.animation_speed, AnimationSpeed::Off);
+    }
+
+    #[derive(Serialize)]
+    struct ConfigBeforeAnimations {
+        confirm_mode: HashMap<GameSpeed, MoveConfirm>,
+        tile: TileOptions,
+        prefers_sound: bool,
+        prefers_dark: bool,
+        allow_preselect: bool,
+        video_dismissed: bool,
+        allow_premove: bool,
+        drag_and_drop: bool,
+        show_stack_height: bool,
+        show_reserve_counts: bool,
+        stack_number_style: StackNumberStyle,
+    }
+
+    #[test]
+    fn cookie_saved_before_animations_decodes_with_them_off() {
+        let defaults = ConfigOpts::default();
+        let old_cookie = MsgpackSerdeCodec::encode(&ConfigBeforeAnimations {
+            confirm_mode: defaults.confirm_mode.clone(),
+            tile: defaults.tile.clone(),
+            prefers_sound: true,
+            prefers_dark: true,
+            allow_preselect: true,
+            video_dismissed: true,
+            allow_premove: true,
+            drag_and_drop: true,
+            show_stack_height: true,
+            show_reserve_counts: true,
+            stack_number_style: StackNumberStyle::Hexes,
+        })
+        .expect("old config encodes");
+
+        let decoded: ConfigOpts =
+            MsgpackSerdeCodec::decode(&old_cookie).expect("old cookie still decodes");
+
+        assert!(decoded.show_reserve_counts);
+        assert_eq!(decoded.stack_number_style, StackNumberStyle::Hexes);
+        assert_eq!(decoded.animation_speed, AnimationSpeed::Off);
     }
 }

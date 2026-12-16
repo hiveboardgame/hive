@@ -17,6 +17,7 @@ pub struct AnalysisContext {
     /// Lives here, not in the explorer: a row can unmount without firing `mouseleave`, so every
     /// commit or navigate path must be able to undo an orphaned preview.
     pub preview: RwSignal<Option<AnalysisPreviewSnapshot>>,
+    pub explorer_plays: RwSignal<u64>,
     pub sync_reserve: Callback<Color>,
     pub hold_reserve_sync: Callback<()>,
     pub sync_reserve_later: Callback<Color>,
@@ -32,6 +33,7 @@ impl AnalysisContext {
         Self {
             store,
             preview: RwSignal::new(None),
+            explorer_plays: RwSignal::new(0),
             sync_reserve,
             hold_reserve_sync,
             sync_reserve_later,

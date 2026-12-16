@@ -55,6 +55,13 @@ impl SvgPos {
 /// Hex size for the level-0 layout; must match `center_for_level`.
 pub const HEX_SIZE: f32 = 30.0;
 
+pub const PIECE_SCALE: f32 = 0.56;
+const TILE_ART_WIDTH: f32 = 88.337;
+
+pub fn tile_width() -> f32 {
+    TILE_ART_WIDTH * PIECE_SCALE
+}
+
 pub fn hex_width() -> f32 {
     3.0_f32.sqrt() * HEX_SIZE
 }

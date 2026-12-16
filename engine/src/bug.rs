@@ -222,7 +222,7 @@ impl Bug {
         }
     }
 
-    fn scan_moves_as_bug_while(
+    pub(crate) fn scan_moves_as_bug_while(
         bug: Bug,
         position: Position,
         board: &Board,
@@ -314,7 +314,7 @@ impl Bug {
         }
     }
 
-    fn crawl_negative_space<'a>(
+    pub(crate) fn crawl_negative_space<'a>(
         position: Position,
         board: &'a MidMoveBoard<'a>,
     ) -> impl Iterator<Item = Position> + 'a {
@@ -338,7 +338,7 @@ impl Bug {
         })
     }
 
-    fn climb(position: Position, board: &Board) -> impl Iterator<Item = Position> + '_ {
+    pub(crate) fn climb(position: Position, board: &Board) -> impl Iterator<Item = Position> + '_ {
         let source_level = board.level(position);
         board.positions_taken_around(position).filter(move |pos| {
             let target_level = board.level(*pos);

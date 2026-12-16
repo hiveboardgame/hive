@@ -3,6 +3,7 @@ pub mod arena_clock;
 pub mod clipboard_copy;
 pub mod history_nav;
 pub mod install_nudge;
+pub mod move_animation;
 pub mod piece_drag;
 pub mod reload_on_new_release;
 pub mod site_footer;

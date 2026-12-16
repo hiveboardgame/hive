@@ -149,6 +149,44 @@ impl FromStr for TileDots {
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum AnimationSpeed {
+    #[default]
+    Off,
+    Slow,
+    Normal,
+    Fast,
+    UltraFast,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AnimationTiming {
+    pub step_ms: f64,
+}
+
+impl AnimationSpeed {
+    pub fn all() -> [Self; 5] {
+        [
+            Self::Off,
+            Self::Slow,
+            Self::Normal,
+            Self::Fast,
+            Self::UltraFast,
+        ]
+    }
+
+    pub fn timing(self) -> Option<AnimationTiming> {
+        let step_ms = match self {
+            Self::Off => return None,
+            Self::Slow => 300.0,
+            Self::Normal => 180.0,
+            Self::Fast => 105.0,
+            Self::UltraFast => 60.0,
+        };
+        Some(AnimationTiming { step_ms })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub enum StackNumberStyle {
     #[default]
     Circles,
