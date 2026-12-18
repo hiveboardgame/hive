@@ -1,5 +1,5 @@
 use crate::{
-    common::{PiecePaint, PieceType, SvgPos},
+    common::{PiecePaint, PieceType, SvgPos, PIECE_SCALE},
     hiveground::HivegroundInteraction,
     i18n::*,
 };
@@ -65,8 +65,18 @@ pub fn PieceGlyph(
     level: Signal<usize>,
     paint: Memo<PiecePaint>,
 ) -> impl IntoView {
-    let three_d = move || paint.with(|paint| paint.three_d);
-    let center = move || SvgPos::center_for_level(position, level(), three_d());
+    let center = Signal::derive(move || {
+        SvgPos::center_for_level(position, level(), paint.with(|paint| paint.three_d))
+    });
+    view! { <PieceArt center paint /> }
+}
+
+#[component]
+pub fn PieceArt(
+    center: Signal<(f32, f32)>,
+    paint: Memo<PiecePaint>,
+    #[prop(optional)] shadow_opacity: Option<Signal<f32>>,
+) -> impl IntoView {
     let ds_transform = move || format!("translate({},{})", center().0, center().1);
     let position_transform = move || format!("translate({},{})", center().0, center().1);
     let rotate_transform = move || {
@@ -94,21 +104,27 @@ pub fn PieceGlyph(
 
     view! {
         <g>
-            <g transform=ds_transform>
-                <g transform="scale(0.56, 0.56) translate(-67, -64.5)">
+            <g
+                transform=ds_transform
+                opacity=move || shadow_opacity.map(|opacity| opacity.get().to_string())
+            >
+                <g transform=format!("scale({PIECE_SCALE}) translate(-67, -64.5)")>
                     <use_ href=show_ds></use_>
                 </g>
             </g>
 
             <g transform=position_transform>
-                <g transform="scale(0.56, 0.56) translate(-45, -50)" style=dot_color>
+                <g transform=format!("scale({PIECE_SCALE}) translate(-45, -50)") style=dot_color>
                     <use_ href=tile_svg></use_>
                 </g>
             </g>
 
             <g transform=position_transform>
                 <g transform=rotate_transform>
-                    <g transform="scale(0.56, 0.56) translate(-45, -50)" style=dot_color>
+                    <g
+                        transform=format!("scale({PIECE_SCALE}) translate(-45, -50)")
+                        style=dot_color
+                    >
                         <use_ href=bug_svg></use_>
                         <use_ href=dots fill="currentcolor"></use_>
                     </g>
@@ -129,6 +145,7 @@ pub fn Piece(
 ) -> impl IntoView {
     let i18n = use_i18n();
     let aria_label = move || accessible_piece_label(i18n, piece, piece_type);
+    let in_flight = move || interaction.animation().hides(piece, position, piece_type);
     view! {
         <g
             role="button"
@@ -136,6 +153,7 @@ pub fn Piece(
             data-position=format!("{}, {}", position.q, position.r)
             data-stack-level=move || level.get().to_string()
             class:opacity-50=piece_type == PieceType::Premove
+            opacity=move || in_flight().then_some("0")
             on:click=move |evt| interaction.click_piece(evt, piece, position, piece_type)
             on:pointerdown=move |evt| interaction.press_piece(evt, piece, position, piece_type)
         >

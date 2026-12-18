@@ -14,6 +14,7 @@ pub mod control_buttons;
 pub mod drag_ghost;
 pub mod dropdown_panel;
 pub mod empty_state;
+pub mod flying_piece;
 pub mod game_info;
 pub mod game_previews;
 pub mod game_row;

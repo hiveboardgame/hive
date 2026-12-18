@@ -882,7 +882,7 @@ impl Board {
         false
     }
 
-    fn ability_pieces_around(
+    pub(crate) fn ability_pieces_around(
         &self,
         color: Color,
         position: Position,

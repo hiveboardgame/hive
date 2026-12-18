@@ -19,6 +19,13 @@
     "stack_number_style_description": "Форма номеров на стопках и в резерве. Видно, когда включена высота стопки или количество фигур.",
     "stack_number_style_circles": "Круги",
     "stack_number_style_hexes": "Шестиугольники",
+    "animation_speed": "Анимация фигур",
+    "animation_speed_description": "Фигуры движутся по своему пути, когда делается ход или когда вы листаете партию. Остаётся выключенной, если устройство просит уменьшить движение.",
+    "animation_speed_off": "Выкл.",
+    "animation_speed_slow": "Медленно",
+    "animation_speed_normal": "Обычно",
+    "animation_speed_fast": "Быстро",
+    "animation_speed_ultra_fast": "Очень быстро",
     "game_speed": "Контроль времени:",
     "move_confirm": "Подтверждение хода:",
     "create_account": {

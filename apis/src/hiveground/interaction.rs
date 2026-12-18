@@ -1,4 +1,7 @@
-use super::drag::{DragPhase, DraggedPiece, PieceDrag};
+use super::{
+    drag::{DragPhase, DraggedPiece, PieceDrag},
+    flight::MoveAnimation,
+};
 use crate::{common::PieceType, providers::annotations::AnnotationColor};
 use hive_lib::{Color, Piece, Position};
 use leptos::prelude::*;
@@ -105,6 +108,8 @@ struct DragState {
     drag: RwSignal<Option<PieceDrag>>,
     // The browser follows a drop with a click; it must not re-select or cancel.
     swallow_click: RwSignal<bool>,
+    // A dropped piece is already where it lands, so its move must not animate.
+    last_drop: StoredValue<Option<(Piece, Position)>>,
 }
 
 impl DragState {
@@ -112,6 +117,7 @@ impl DragState {
         Self {
             drag: RwSignal::new(None),
             swallow_click: RwSignal::new(false),
+            last_drop: StoredValue::new(None),
         }
     }
 }
@@ -122,6 +128,7 @@ pub struct HivegroundInteraction {
     expanded_stack: RwSignal<Option<Position>>,
     actions: HivegroundActions,
     drag: DragState,
+    animation: MoveAnimation,
 }
 
 impl HivegroundInteraction {
@@ -140,10 +147,12 @@ impl HivegroundInteraction {
             expanded_stack: RwSignal::new(None::<Position>),
             actions,
             drag: DragState::new(),
+            animation: MoveAnimation::new(),
         }
     }
 
-    // The reserve and board share one drag so a piece can be dragged between their SVGs.
+    // The reserve and board share one drag so a piece can be dragged between their SVGs, and one
+    // animation so a piece flying back to the reserve hides its copy there.
     pub fn disable_stack_inspection(self) -> Self {
         let capabilities = self.capabilities;
         Self {
@@ -155,6 +164,7 @@ impl HivegroundInteraction {
             expanded_stack: RwSignal::new(None::<Position>),
             actions: self.actions,
             drag: self.drag,
+            animation: self.animation,
         }
     }
 
@@ -271,11 +281,16 @@ impl HivegroundInteraction {
         self.drag.swallow_click.set(true);
         match drop {
             Some(position) if drag.dropped_on_origin(position) => {}
-            Some(position) => self.dispatch(HivegroundAction::DropOnTarget {
-                position,
-                dragged: drag.dragged.piece,
-                dragged_type: drag.dragged.piece_type,
-            }),
+            Some(position) => {
+                self.drag
+                    .last_drop
+                    .set_value(Some((drag.dragged.piece, position)));
+                self.dispatch(HivegroundAction::DropOnTarget {
+                    position,
+                    dragged: drag.dragged.piece,
+                    dragged_type: drag.dragged.piece_type,
+                });
+            }
             None => self.cancel_selection(),
         }
     }
@@ -295,6 +310,18 @@ impl HivegroundInteraction {
         if self.own_drag(pointer_id).is_some() {
             self.cancel_drag();
         }
+    }
+
+    pub fn take_last_drop(&self) -> Option<(Piece, Position)> {
+        self.drag.last_drop.try_update_value(Option::take).flatten()
+    }
+
+    pub fn last_drop(&self) -> Option<(Piece, Position)> {
+        self.drag.last_drop.try_get_value().flatten()
+    }
+
+    pub fn animation(&self) -> MoveAnimation {
+        self.animation
     }
 
     pub fn is_click_swallowed(&self) -> bool {

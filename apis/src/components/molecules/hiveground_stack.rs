@@ -1,5 +1,5 @@
 use crate::{
-    common::{StackNumberStyle, SvgPos},
+    common::{PieceType, StackNumberStyle, SvgPos},
     components::atoms::render_layer_view::{display_level, RenderLayerView},
     hiveground::{
         ActiveMarkerState,
@@ -81,6 +81,23 @@ struct NumberedPiece {
 
 fn is_stack(layers: &[RenderLayer]) -> bool {
     !numbered_pieces(layers, false).is_empty()
+}
+
+// A piece still flying here is not counted until it has landed.
+fn without_hidden(
+    layers: &[RenderLayer],
+    hidden: impl Fn(Piece, PieceType) -> bool,
+) -> Vec<RenderLayer> {
+    layers
+        .iter()
+        .filter(|layer| {
+            !matches!(
+                layer.kind,
+                RenderLayerKind::Piece { piece, piece_type, .. } if hidden(piece, piece_type)
+            )
+        })
+        .cloned()
+        .collect()
 }
 
 fn numbered_pieces(layers: &[RenderLayer], expanded: bool) -> Vec<NumberedPiece> {
@@ -223,9 +240,16 @@ pub fn StackCountBadge(
             if spread_elsewhere {
                 return Vec::new();
             }
+            let animation = interaction.animation();
             let expanded = interaction.stack_level_multiplier(position) > 1;
             layers
-                .with(|layers| numbered_pieces(layers, expanded))
+                .with(|layers| {
+                    let resting = without_hidden(
+                        layers,
+                        |piece, piece_type| { animation.hides(piece, position, piece_type) },
+                    );
+                    numbered_pieces(&resting, expanded)
+                })
                 .into_iter()
                 .map(|numbered| {
                     let (x, y) = badge_center(position, &numbered, paint, interaction);
@@ -289,10 +313,7 @@ fn stack_is_expandable(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        common::PieceType,
-        hiveground::{ActiveMarkerState, LastMoveDirection, PieceShadow, RenderLayerKind},
-    };
+    use crate::hiveground::{ActiveMarkerState, LastMoveDirection, PieceShadow, RenderLayerKind};
     use hive_lib::Piece;
 
     fn piece(piece: &str) -> Piece {
@@ -381,6 +402,17 @@ mod tests {
             .map(|numbered| (numbered.number, numbered.base_level))
             .collect::<Vec<_>>();
         assert_eq!(numbers, vec![(1, 0), (2, 1), (3, 2)]);
+    }
+
+    #[test]
+    fn a_piece_still_flying_in_is_not_counted_yet() {
+        let layers = [
+            model_piece(PieceType::Inactive, 0),
+            model_piece(PieceType::Inactive, 1),
+            model_piece(PieceType::Reserve, 2),
+        ];
+        let resting = without_hidden(&layers, |_, piece_type| piece_type == PieceType::Reserve);
+        assert_eq!(numbered_pieces(&resting, false)[0].number, 2);
     }
 
     #[test]

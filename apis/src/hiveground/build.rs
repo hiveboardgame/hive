@@ -12,7 +12,7 @@ use super::{
     },
 };
 use crate::common::{MoveInfo, PieceType};
-use hive_lib::{Board, Bug, BugStack, Color, GameStatus, Piece, Position, State};
+use hive_lib::{Board, Bug, BugStack, Color, GameStatus, GameType, Piece, Position, State};
 use std::{collections::HashMap, str::FromStr};
 
 const DOUBLE_ROW_RESERVE_COLUMNS: i32 = 4;
@@ -321,15 +321,10 @@ fn reserve_display_stacks(
     options: &ReserveRenderOptions,
 ) -> Vec<DisplayStack> {
     let reserve = reserve_board.reserve(options.reserve_color, state.game_type);
-    let mut reserve_slot_index = 0;
     let mut stacks = Vec::new();
 
-    for bug in Bug::all() {
-        let reserve_pieces = reserve.get(&bug);
-        let has_display_stack = reserve_pieces.is_some();
-
-        if let Some(piece_strings) = reserve_pieces {
-            let position = reserve_position_for_slot(reserve_slot_index, options.alignment);
+    for (bug, position) in reserve_slots(&reserve, options.alignment) {
+        if let Some(piece_strings) = reserve.get(&bug) {
             let pieces = piece_strings
                 .iter()
                 .rev()
@@ -347,13 +342,41 @@ fn reserve_display_stacks(
 
             stacks.push(DisplayStack { position, pieces });
         }
-
-        if has_display_stack || options.alignment == ReserveLayout::DoubleRow {
-            reserve_slot_index += 1;
-        }
     }
 
     stacks
+}
+
+fn reserve_slots(
+    reserve: &HashMap<Bug, Vec<String>>,
+    alignment: ReserveLayout,
+) -> Vec<(Bug, Position)> {
+    let mut slot_index = 0;
+    let mut slots = Vec::new();
+    for bug in Bug::all() {
+        let has_display_stack = reserve.contains_key(&bug);
+        if has_display_stack {
+            slots.push((bug, reserve_position_for_slot(slot_index, alignment)));
+        }
+        if has_display_stack || alignment == ReserveLayout::DoubleRow {
+            slot_index += 1;
+        }
+    }
+    slots
+}
+
+pub fn reserve_slot_position(
+    board: &Board,
+    game_type: GameType,
+    color: Color,
+    bug: Bug,
+    alignment: ReserveLayout,
+) -> Option<(Position, usize)> {
+    let reserve = board.reserve(color, game_type);
+    let level = reserve.get(&bug)?.len().checked_sub(1)?;
+    reserve_slots(&reserve, alignment)
+        .into_iter()
+        .find_map(|(slot_bug, position)| (slot_bug == bug).then_some((position, level)))
 }
 
 fn build_stack_model(
@@ -1340,6 +1363,47 @@ mod tests {
                 Position::new(3, 1),
             ]
         );
+    }
+
+    #[test]
+    fn reserve_slot_is_the_top_of_its_bugs_reserve_stack() {
+        let state = State::new_from_str("wA1;bG1 wA1-;wQ -wA1", &GameType::MLP.to_string())
+            .expect("test history parses");
+        for alignment in [ReserveLayout::SingleRow, ReserveLayout::DoubleRow] {
+            let model = reserve_model(
+                &state,
+                ReserveRenderOptions {
+                    alignment,
+                    ..reserve_options()
+                },
+            );
+            for bug in Bug::all() {
+                let Some((position, level)) = reserve_slot_position(
+                    &state.board,
+                    state.game_type,
+                    Color::White,
+                    bug,
+                    alignment,
+                ) else {
+                    assert!(!state
+                        .board
+                        .reserve(Color::White, state.game_type)
+                        .contains_key(&bug));
+                    continue;
+                };
+                let top = model
+                    .stacks
+                    .iter()
+                    .find(|stack| stack.position == position)
+                    .and_then(|stack| stack.layers.iter().max_by_key(|layer| layer.level))
+                    .expect("slot has a stack");
+                assert_eq!(top.level, level);
+                assert!(matches!(
+                    &top.kind,
+                    RenderLayerKind::Piece { piece, .. } if piece.bug() == bug
+                ));
+            }
+        }
     }
 
     #[test]

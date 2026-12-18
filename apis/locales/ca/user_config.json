@@ -19,6 +19,13 @@
     "stack_number_style_description": "Forma dels números a les piles i a la reserva. Visible quan l'alçada de la pila o el nombre de peces està activat.",
     "stack_number_style_circles": "Cercles",
     "stack_number_style_hexes": "Hexàgons",
+    "animation_speed": "Animació de les peces",
+    "animation_speed_description": "Les peces es mouen pel seu camí quan es juga una jugada o quan avances per una partida. Queda desactivada si el teu dispositiu demana moviment reduït.",
+    "animation_speed_off": "Desactivada",
+    "animation_speed_slow": "Lenta",
+    "animation_speed_normal": "Normal",
+    "animation_speed_fast": "Ràpida",
+    "animation_speed_ultra_fast": "Ultraràpida",
     "game_speed": "Velocitat de la partida:",
     "color_scheme": "Esquema de color:",
     "edit_account": {

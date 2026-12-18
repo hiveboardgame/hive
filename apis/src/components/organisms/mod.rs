@@ -1,4 +1,5 @@
 pub mod analysis;
+pub mod animation_speed_toggle;
 pub mod arena_controls;
 pub mod background_color_toggle;
 pub mod board;

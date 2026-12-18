@@ -181,23 +181,27 @@ pub fn OpeningExplorer() -> impl IntoView {
     // Preview a suggested move: apply it to the real position and show it on the board/reserve.
     let preview_move = Callback::new(move |(piece, position): (Piece, Position)| {
         let generation = analysis.store.document_generation_untracked();
-        let live = preview_snapshot
-            .get_untracked()
-            .filter(|snapshot| snapshot.generation == generation);
-        let base = match live {
-            Some(snapshot) => snapshot.state,
-            None => {
-                let snap = AnalysisPreviewSnapshot {
+        let live = preview_snapshot.get_untracked().filter(|snapshot| {
+            snapshot.generation == generation
+                && snapshot.node_id == analysis.store.selected_node_id_untracked()
+        });
+        let (snapshot, unsaved) = match live {
+            Some(snapshot) => (snapshot, false),
+            None => (
+                AnalysisPreviewSnapshot {
                     node_id: analysis.store.selected_node_id_untracked(),
                     state: game_state.state().get_untracked(),
                     generation,
-                };
-                preview_snapshot.set(Some(snap.clone()));
-                snap.state
-            }
+                },
+                true,
+            ),
         };
-        let mut previewed = base;
+        let mut previewed = snapshot.state.clone();
+        // A row left over from the previous position may not be playable: nothing to preview.
         if previewed.play_turn_from_position(piece, position).is_ok() {
+            if unsaved {
+                preview_snapshot.set(Some(snapshot));
+            }
             batch(move || {
                 game_state.state().set(previewed);
                 game_state.move_info().update(|move_info| move_info.reset());
@@ -209,6 +213,16 @@ pub fn OpeningExplorer() -> impl IntoView {
     // (the board is showing the previewed state while hovered), then play it the normal way.
     let play_move = Callback::new(move |(piece, position): (Piece, Position)| {
         analysis.reset_preview(game_state);
+        let playable = game_state.state().with_untracked(|state| {
+            state
+                .clone()
+                .play_turn_from_position(piece, position)
+                .is_ok()
+        });
+        if !playable {
+            return;
+        }
+        analysis.explorer_plays.update(|plays| *plays += 1);
         game_state.move_info().update(|move_info| {
             move_info.active = Some((piece, PieceType::Move));
             move_info.target_position = Some(position);

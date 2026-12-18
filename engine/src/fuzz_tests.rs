@@ -38,7 +38,7 @@ impl Rng {
     }
 }
 
-const GAME_TYPES: [GameType; 8] = [
+pub(crate) const GAME_TYPES: [GameType; 8] = [
     GameType::Base,
     GameType::M,
     GameType::L,
@@ -51,7 +51,7 @@ const GAME_TYPES: [GameType; 8] = [
 
 /// One random legal action: a spawn, a move, or the forced pass. False when the game is over
 /// or no action exists.
-fn play_random_action(state: &mut State, rng: &mut Rng) -> bool {
+pub(crate) fn play_random_action(state: &mut State, rng: &mut Rng) -> bool {
     if matches!(
         state.game_status,
         GameStatus::Finished(_) | GameStatus::Adjudicated

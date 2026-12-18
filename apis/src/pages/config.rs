@@ -4,6 +4,7 @@ use crate::{
         layouts::page_shell::{PageShell, PageShellVariant},
         molecules::panel::Panel,
         organisms::{
+            animation_speed_toggle::AnimationSpeedToggle,
             background_color_toggle::BackgroundColorToggle,
             config_flag_toggle::{ConfigFlag, ConfigFlagToggle},
             confirm_mode_toggle::ConfirmModeToggle,
@@ -176,6 +177,17 @@ pub fn Config() -> impl IntoView {
                                         {t!(i18n, user_config.drag_and_drop_description)}
                                     </p>
                                     <ConfigFlagToggle flag=ConfigFlag::DragAndDrop />
+                                </div>
+                            </div>
+                            <div class="ui-setting-group">
+                                <div class="flex flex-col gap-2">
+                                    <p class="ui-field-label">
+                                        {t!(i18n, user_config.animation_speed)}
+                                    </p>
+                                    <p class="ui-field-helper">
+                                        {t!(i18n, user_config.animation_speed_description)}
+                                    </p>
+                                    <AnimationSpeedToggle />
                                 </div>
                             </div>
                             <div class="ui-setting-group">

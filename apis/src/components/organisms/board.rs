@@ -10,8 +10,8 @@ use crate::{
             history_pieces::HistoryPieces,
         },
     },
-    hiveground::HivegroundInteraction,
-    hooks::piece_drag::use_piece_drag,
+    hiveground::{DisplayScope, DisplayedPosition, HivegroundInteraction},
+    hooks::{move_animation::use_move_animation, piece_drag::use_piece_drag},
     providers::{
         analysis::{AnalysisContext, NodeId},
         annotations::{AnnotationColor, AnnotationTool, AnnotationsSignal, MarkerShape},
@@ -19,7 +19,7 @@ use crate::{
         Config,
     },
 };
-use hive_lib::{Board as HiveBoard, GameStatus, Position, State};
+use hive_lib::{Board as HiveBoard, Color, GameStatus, Position, State};
 use leptos::{
     either::Either,
     ev::{
@@ -318,6 +318,8 @@ pub fn Board(
         )
     };
 
+    Effect::new(move |_| interaction.animation().set_tint(history_style()));
+
     let viewbox_string =
         move || viewbox_signal.with(|vb| format!("{} {} {} {}", vb.x, vb.y, vb.width, vb.height));
 
@@ -327,6 +329,61 @@ pub fn Board(
 
     let straight = config.with_untracked(|c| c.tile.design == TileDesign::ThreeD);
     let tile_opts = Signal::derive(move || config.with(|c| c.tile.clone()));
+    let displayed_position = move || {
+        let scope = DisplayScope {
+            game_id: game_id_slice.get(),
+            analysis_generation: analysis.map(|analysis| analysis.store.document_generation()),
+            explorer_plays: analysis.map_or(0, |analysis| analysis.explorer_plays.get()),
+        };
+        // A snapshot left over from another document or node previews nothing.
+        let explorer_preview = analysis.is_some_and(|analysis| {
+            let generation = analysis.store.document_generation();
+            analysis.preview.with(|preview| {
+                preview.as_ref().is_some_and(|preview| {
+                    preview.generation == generation
+                        && preview.node_id == analysis.store.selected_node_id()
+                })
+            })
+        });
+        let view = board_view.get();
+        state.with(|state| {
+            if in_analysis {
+                return DisplayedPosition {
+                    scope,
+                    game_type: state.game_type,
+                    moves: state.history.moves.clone(),
+                    board: state.board.clone(),
+                    to_move: state.turn_color,
+                    live_plies: None,
+                    explorer_preview,
+                };
+            }
+            let shown = view
+                .displayed_turn(state.turn)
+                .map_or(0, |turn| turn + 1)
+                .min(state.history.moves.len());
+            DisplayedPosition {
+                scope,
+                game_type: state.game_type,
+                moves: state.history.moves[..shown].to_vec(),
+                board: history_board.get(),
+                to_move: if shown % 2 == 0 {
+                    Color::White
+                } else {
+                    Color::Black
+                },
+                live_plies: (shown == state.history.moves.len()).then_some(shown),
+                explorer_preview,
+            }
+        })
+    };
+    use_move_animation(
+        displayed_position,
+        g_ref,
+        viewbox_ref,
+        interaction,
+        tile_opts,
+    );
 
     let background_style = Signal::derive(move || {
         let bg = config.with(|c| c.tile.get_effective_background_color(c.prefers_dark));

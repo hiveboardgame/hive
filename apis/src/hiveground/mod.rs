@@ -1,13 +1,31 @@
+mod animation;
 mod app_interaction;
 mod build;
 mod config;
 mod drag;
+mod flight;
 mod history;
 mod interaction;
 mod model;
 mod paint;
 mod render;
 
+pub use animation::{
+    flight_layer,
+    painted_after,
+    plan_flight,
+    shadow_at,
+    DisplayScope,
+    DisplayedPosition,
+    FlightFrame,
+    FlightLayer,
+    FlightPath,
+    FlightPoint,
+    PlannedFlight,
+    ReserveEnd,
+    ReserveSlot,
+    Waypoint,
+};
 pub use app_interaction::{analysis_hiveground_interaction, live_hiveground_interaction};
 pub use build::{
     build_board_render_model,
@@ -18,6 +36,7 @@ pub use build::{
 };
 pub use config::ReserveLayout;
 pub use drag::PieceDrag;
+pub use flight::{MoveAnimation, ReserveView, ScreenFrame, ShownFlight};
 pub use history::selected_history_board;
 pub use interaction::{HivegroundAction, HivegroundActions, HivegroundInteraction};
 pub use model::{

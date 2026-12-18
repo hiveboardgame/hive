@@ -18,5 +18,5 @@ pub fn HistoryPieces(
 
     let history_pieces = Memo::new(move |_| history_board.with(build_static_render_model));
 
-    view! { <HivegroundStacks model=history_pieces paint interaction show_count /> }
+    view! { <HivegroundStacks model=history_pieces paint interaction show_count carries_flight=true /> }
 }

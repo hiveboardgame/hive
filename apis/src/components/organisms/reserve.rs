@@ -12,6 +12,7 @@ use crate::{
         HivegroundPaint,
         ReserveInteractivity,
         ReserveRenderOptions,
+        ReserveView,
     },
     providers::{
         analysis::AnalysisContext,
@@ -21,7 +22,7 @@ use crate::{
     },
 };
 use hive_lib::{Board, Color, GameStatus};
-use leptos::prelude::*;
+use leptos::{prelude::*, svg};
 
 pub use crate::hiveground::ReserveLayout as Alignment;
 
@@ -64,6 +65,12 @@ pub fn Reserve(
         }
     };
     let viewbox_str = viewbox_str.unwrap_or(default_viewbox_str);
+    let svg_ref = NodeRef::<svg::Svg>::new();
+    interaction.animation().register_reserve(ReserveView {
+        color,
+        layout: alignment,
+        svg: svg_ref,
+    });
     let badge_scale = match alignment {
         Alignment::SingleRow => SINGLE_ROW_BADGE_SCALE,
         Alignment::DoubleRow => 1.0,
@@ -134,6 +141,7 @@ pub fn Reserve(
     view! {
         <Show when=move || !collapse_empty || stacked_pieces.with(|model| !model.stacks.is_empty())>
             <svg
+                node_ref=svg_ref
                 width="100%"
                 height="100%"
                 class=move || {

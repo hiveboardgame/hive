@@ -25,5 +25,5 @@ pub fn BoardPieces(
         })
     });
 
-    view! { <HivegroundStacks model paint interaction show_count /> }
+    view! { <HivegroundStacks model paint interaction show_count carries_flight=true /> }
 }
