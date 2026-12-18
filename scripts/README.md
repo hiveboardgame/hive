@@ -190,6 +190,32 @@ Run as `drone` only; the scripts refuse other users.
 
 Logs: `journalctl -u hive@blue -u hive@green -f`.
 
+### Release build options
+
+From the checkout root, use the shared release build command to create the server
+binary and hashed, precompressed site assets. The default build runs its phases
+in sequence so they can share the host's CPU and memory budget.
+
+```bash
+bash -c 'source scripts/lib.sh && build_release'
+```
+
+On a build host with capacity for two Cargo processes, set
+`HIVE_RELEASE_PARALLEL=1` to overlap the native and frontend phases.
+`CARGO_BUILD_JOBS` limits each Cargo process. The Vast benchmark used 16 jobs per
+process on a host with about 35 available CPUs.
+
+```bash
+HIVE_RELEASE_PARALLEL=1 CARGO_BUILD_JOBS=16 bash -c 'source scripts/lib.sh && build_release'
+```
+
+Release builds use Binaryen's `-Oz` by default. Add the following environment
+setting to either command for a smaller package with a longer optimization pass.
+
+```bash
+export LEPTOS_WASM_OPT_FEATURES=-Oz,--converge,--enable-bulk-memory,--enable-nontrapping-float-to-int
+```
+
 ## Rollback
 
 Starts `releases/previous` on the idle slot and flips to it, with the same handoff as a
@@ -218,9 +244,9 @@ first (or set `REDEPLOY_ROLLED_BACK=1`).
   upgrades with 503 and clients retry (2s, then 4s). Everyone ends up on the new slot after
   the old one has stopped, so every move made through the old slot is already in the
   database when they load state. Expect a 2–6s "connecting" spinner.
-- nginx serves `/pkg/` from both slots, so a page rendered by the old release still finds
-  its bundle after the flip (not at the bootstrap flip: a tab caught mid-load then needs
-  a refresh).
+- nginx sends `/pkg/` to the active app for Brotli and gzip negotiation. Its disk fallback
+  looks in both slots, so a page rendered by the previous release can still fetch its
+  modules after the flip. A tab caught mid-load during the initial bootstrap may need a refresh.
 - `hive-hydra` talks to `http://localhost:3999`, which follows the live slot.
 
 ## Recovering

@@ -6,7 +6,6 @@ use db_lib::db_error::DbError;
 use leptos::prelude::*;
 #[cfg(feature = "ssr")]
 use log::error;
-use server_fn::codec;
 #[cfg(feature = "ssr")]
 use shared_types::TournamentId;
 use uuid::Uuid;
@@ -119,12 +118,12 @@ async fn set_tournament_mute_setting(
     Ok(muted)
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn set_user_blocked(blocked_id: Uuid, blocked: bool) -> Result<bool, ServerFnError> {
     set_block_setting(blocked_id, blocked).await
 }
 
-#[server(client = CsrfClient, input = codec::Cbor, output = codec::Cbor)]
+#[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn set_tournament_chat_muted(
     tournament_id: String,
     muted: bool,

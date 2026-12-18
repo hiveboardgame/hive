@@ -1,9 +1,6 @@
 use crate::{
-    components::{
-        atoms::toggle_controls::ToggleControls,
-        layouts::base_layout::OrientationSignal,
-        organisms::dropdowns::chat::ChatDropdown,
-    },
+    components::{atoms::toggle_controls::ToggleControls, layouts::base_layout::OrientationSignal},
+    pages::route_views::{deferred_view, render_game, GamePage},
     providers::game_state::GameStateStore,
 };
 use leptos::prelude::*;
@@ -25,7 +22,7 @@ pub fn ChatAndControls(current_game_id: Signal<Option<GameId>>) -> impl IntoView
             <Show when=move || !is_finished()>
                 <ToggleControls />
             </Show>
-            <ChatDropdown current_game_id />
+            {deferred_view!(render_game(GamePage::MobileChat(current_game_id)))}
         </Show>
     }
 }

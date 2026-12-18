@@ -1,5 +1,5 @@
 use crate::{
-    common::{localized_error_message, with_class, UserAction},
+    common::{localized_error_message, render_banner_markdown, with_class, UserAction},
     components::{
         atoms::{date_time_picker::DateTimePicker, simple_switch::SimpleSwitch},
         layouts::{page_header::PageHeader, page_shell::PageShell},
@@ -280,7 +280,7 @@ fn EditBanner() -> impl IntoView {
                                 <Show when=move || show_preview.get()>
                                     <RlBanner
                                         title=title()
-                                        content=content()
+                                        content_html=render_banner_markdown(&content())
                                         starts_at=starts_at()
                                     />
                                 </Show>

@@ -19,6 +19,13 @@ pub enum TournamentCreationKind {
     Elimination,
 }
 
+pub(super) fn render_tournament_creation(kind: Option<TournamentCreationKind>) -> AnyView {
+    match kind {
+        Some(kind) => view! { <TournamentCreate kind /> }.into_any(),
+        None => view! { <TournamentCreateChooser /> }.into_any(),
+    }
+}
+
 #[component]
 pub fn TournamentCreate(kind: TournamentCreationKind) -> impl IntoView {
     match kind {

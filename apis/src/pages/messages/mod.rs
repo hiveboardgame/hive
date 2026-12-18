@@ -5,11 +5,32 @@ mod routes;
 mod sidebar;
 mod thread;
 
-pub use layout::MessagesLayout;
-pub use routes::{MessagesDmThread, MessagesGameThread, MessagesTournamentThread};
-pub use thread::{MessagesGlobalThread, MessagesIndex};
-
+use layout::MessagesLayout;
+use leptos::prelude::*;
+use routes::{MessagesDmThread, MessagesGameThread, MessagesTournamentThread};
 use shared_types::{GameId, GameThread, TournamentId};
+use thread::{MessagesGlobalThread, MessagesIndex};
+
+#[derive(Clone, Copy)]
+pub(crate) enum MessagesPage {
+    Layout,
+    Index,
+    Global,
+    Direct,
+    Tournament,
+    Game(GameThread),
+}
+
+pub(super) fn render_messages(page: MessagesPage) -> AnyView {
+    match page {
+        MessagesPage::Layout => view! { <MessagesLayout /> }.into_any(),
+        MessagesPage::Index => view! { <MessagesIndex /> }.into_any(),
+        MessagesPage::Global => view! { <MessagesGlobalThread /> }.into_any(),
+        MessagesPage::Direct => view! { <MessagesDmThread /> }.into_any(),
+        MessagesPage::Tournament => view! { <MessagesTournamentThread /> }.into_any(),
+        MessagesPage::Game(thread) => view! { <MessagesGameThread thread /> }.into_any(),
+    }
+}
 
 // Messages hub: /message routes are the source of truth for the open thread.
 

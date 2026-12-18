@@ -6,8 +6,7 @@ use crate::{
     game_type::GameType,
     state::State,
 };
-use lazy_static::lazy_static;
-use regex::Regex;
+use pest::unicode::DECIMAL_NUMBER;
 use serde::{Deserialize, Serialize};
 use std::{
     fmt,
@@ -15,15 +14,6 @@ use std::{
     io::{self, BufRead},
     path::PathBuf,
 };
-
-lazy_static! {
-    static ref HEADER: Regex = Regex::new(r"\[.*").expect("This regex should compile");
-    static ref RESULT: Regex = Regex::new(r"\[Result").expect("This regex should compile");
-    static ref GAME_TYPE_LINE: Regex =
-        Regex::new(r"\[GameType.*").expect("This regex should compile");
-    static ref UHP_TURN: Regex =
-        Regex::new(r"^(White|Black)\[\d+\]$").expect("This regex should compile");
-}
 
 #[derive(Debug, Clone, Serialize, Default, Deserialize, PartialEq, Eq)]
 pub struct History {
@@ -117,49 +107,57 @@ impl History {
     }
 
     fn parse_game_type(&mut self, line: &str) -> Result<(), GameError> {
-        lazy_static! {
-            static ref GAME_TYPE: Regex = Regex::new(r#"\[GameType "(Base([+MLP]{2,4})?)"\]"#)
-                .expect("This regex should compile");
-        }
-        if let Some(caps) = GAME_TYPE.captures(line) {
-            if let Some(mtch) = caps.get(1) {
-                self.game_type = mtch.as_str().parse()?;
-            }
-        } else {
-            return Err(GameError::ParsingError {
+        const TAG_START: &str = "[GameType \"";
+        let game_type = line
+            .match_indices(TAG_START)
+            .find_map(|(start, _)| {
+                let (value, _) = line[start + TAG_START.len()..].split_once("\"]")?;
+                let suffix = value.strip_prefix("Base")?;
+                let valid_suffix = (2..=4).contains(&suffix.len())
+                    && suffix
+                        .bytes()
+                        .all(|flag| matches!(flag, b'+' | b'M' | b'L' | b'P'));
+                (suffix.is_empty() || valid_suffix).then_some(value)
+            })
+            .ok_or_else(|| GameError::ParsingError {
                 found: line.to_string(),
                 typ: "game string".to_string(),
-            });
-        }
+            })?;
+        self.game_type = game_type.parse()?;
         Ok(())
     }
 
-    fn parse_turn(&mut self, tokens: &[&str]) -> Result<(), GameError> {
-        lazy_static! {
-            static ref TURN: Regex = Regex::new(r"\d+").expect("This regex should compile");
+    fn parse_pgn_line(&mut self, line: &str) -> Result<(), GameError> {
+        if line.contains("[Result") {
+            if let Some(result) = line.split_whitespace().nth(1) {
+                self.parse_game_result(result);
+            }
         }
-        if let Some(token) = tokens.first() {
-            if TURN.is_match(token) {
-                if let Some(piece) = tokens.get(1) {
-                    if let Some(position) = tokens.get(2) {
-                        self.moves.push((piece.to_string(), position.to_string()));
-                    } else {
-                        match *piece {
-                            "pass" => {
-                                self.moves.push(("pass".to_string(), "".to_string()));
-                            }
-                            _ if self.moves.is_empty() => {
-                                self.moves.push((piece.to_string(), "".to_string()));
-                            }
-                            any => {
-                                return Err(GameError::ParsingError {
-                                    found: any.to_owned(),
-                                    typ: format!("move, in self on turn {token}"),
-                                })
-                            }
-                        }
-                    }
-                }
+        if line.contains("[GameType") {
+            self.parse_game_type(line)?;
+        }
+        if line.contains('[') {
+            return Ok(());
+        }
+
+        let mut tokens = line.split_whitespace();
+        let Some(turn) = tokens
+            .next()
+            .filter(|turn| turn.chars().any(DECIMAL_NUMBER))
+        else {
+            return Ok(());
+        };
+        let Some(piece) = tokens.next() else {
+            return Ok(());
+        };
+        match tokens.next() {
+            Some(position) => self.record_move(piece, position),
+            None if piece == "pass" || self.moves.is_empty() => self.record_move(piece, ""),
+            None => {
+                return Err(GameError::ParsingError {
+                    found: piece.to_owned(),
+                    typ: format!("move, in self on turn {turn}"),
+                });
             }
         }
         Ok(())
@@ -170,22 +168,7 @@ impl History {
         match File::open(file_path) {
             Ok(file) => {
                 for line in io::BufReader::new(file).lines().map_while(Result::ok) {
-                    if line.is_empty() {
-                        continue;
-                    }
-                    let tokens = line.split_whitespace().collect::<Vec<&str>>();
-                    if RESULT.is_match(&line) {
-                        if let Some(game_result) = tokens.get(1) {
-                            history.parse_game_result(game_result);
-                        }
-                    }
-                    if GAME_TYPE_LINE.is_match(&line) {
-                        history.parse_game_type(&line)?;
-                    }
-                    if HEADER.is_match(&line) {
-                        continue;
-                    }
-                    history.parse_turn(&tokens)?;
+                    history.parse_pgn_line(&line)?;
                 }
             }
             Err(e) => {
@@ -198,22 +181,7 @@ impl History {
     pub fn from_pgn_str(string: &str) -> Result<Self, GameError> {
         let mut history = History::new();
         for line in string.lines() {
-            if line.is_empty() {
-                continue;
-            }
-            let tokens = line.split_whitespace().collect::<Vec<&str>>();
-            if RESULT.is_match(line) {
-                if let Some(game_result) = tokens.get(1) {
-                    history.parse_game_result(game_result);
-                }
-            }
-            if GAME_TYPE_LINE.is_match(line) {
-                history.parse_game_type(line)?;
-            }
-            if HEADER.is_match(line) {
-                continue;
-            }
-            history.parse_turn(&tokens)?;
+            history.parse_pgn_line(line)?;
         }
         Ok(history)
     }
@@ -269,7 +237,7 @@ impl History {
         }
 
         if let Some(token) = parts.peek().copied() {
-            if UHP_TURN.is_match(token) {
+            if Self::is_uhp_turn(token) {
                 parts.next();
             } else if Self::looks_like_metadata(token) {
                 return Err(GameError::ParsingError {
@@ -353,6 +321,14 @@ impl History {
         }
     }
 
+    fn is_uhp_turn(token: &str) -> bool {
+        token
+            .strip_prefix("White[")
+            .or_else(|| token.strip_prefix("Black["))
+            .and_then(|turn| turn.strip_suffix(']'))
+            .is_some_and(|turn| !turn.is_empty() && turn.chars().all(DECIMAL_NUMBER))
+    }
+
     fn looks_like_metadata(token: &str) -> bool {
         token
             .chars()
@@ -372,6 +348,37 @@ mod tests {
     const RESULT_MISMATCH_GAME: &str = "Base;WhiteWins;White[2];wS1;bS1 wS1-;";
     const PARTIAL_GAME: &str = "Base;InProgress;White[2];wS1;bS1 wS1-;wQ bad_input;bQ -bS1;wQ wS1/";
     const QUEEN_FIRST_BAD: &str = r#"wQ;bG1 -wQ;wA1 wQ/;bA1 -bG1;bad_input bad_input"#;
+
+    #[test]
+    fn parses_pgn_tags_and_decimal_turn_numbers() {
+        let history = History::from_pgn_str(
+            "[GameType \"ignored\"] [GameType \"Base+MLP\"]\n\
+             [Result \"1/2-1/2\"]\n\
+             ١. wA1\n\
+             2. bA1 -wA1\n\
+             Ⅲ. bA2 -wA1\n\
+             3. pass",
+        )
+        .expect("valid PGN");
+        assert_eq!(history.game_type, GameType::MLP);
+        assert_eq!(history.result, GameResult::Draw);
+        assert_eq!(
+            history.moves,
+            [
+                ("wA1".to_string(), "".to_string()),
+                ("bA1".to_string(), "-wA1".to_string()),
+                ("pass".to_string(), "".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn recognizes_unicode_decimal_uhp_turns() {
+        assert!(History::is_uhp_turn("White[١٢]"));
+        assert!(History::is_uhp_turn("Black[2]"));
+        assert!(!History::is_uhp_turn("White[Ⅲ]"));
+        assert!(!History::is_uhp_turn("Black[]"));
+    }
 
     #[test]
     fn parses_full_metadata_game_string() {

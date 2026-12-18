@@ -18,6 +18,57 @@ DESTRUCTIVE_SQL='DROP[[:space:]]+(MATERIALIZED[[:space:]]+)?(COLUMN|TABLE|INDEX|
 UPSTREAM_HELPER="/usr/local/sbin/hive-upstream"
 SCRIPTS_DIR="$PROJECT_ROOT/scripts"
 
+build_release() (
+    local expected_version installed_version
+    expected_version=$(<.cargo/cargo-leptos-version) || return 1
+    if ! installed_version=$(cargo leptos --version) ||
+        [[ "$installed_version" != "cargo-leptos $expected_version" ]]; then
+        printf 'ERROR: Release builds require cargo-leptos %s (found %s).\n' \
+            "$expected_version" "${installed_version:-none}" >&2
+        printf 'Install it with cargo install --locked --version %s cargo-leptos.\n' \
+            "$expected_version" >&2
+        return 1
+    fi
+
+    local -a args=(leptos build -r --split --features split-routes)
+    local arg add_locked=1 parallel=${HIVE_RELEASE_PARALLEL:-0}
+    for arg in "$@"; do
+        case "$arg" in
+            --cargo-locked|--cargo-frozen) add_locked=0 ;;
+            --frontend-only|--server-only) parallel=0 ;;
+        esac
+    done
+    if [[ $add_locked == 1 ]]; then
+        args+=(--cargo-locked)
+    fi
+    export LEPTOS_HASH_FILES=true
+    if [[ $parallel != 1 ]]; then
+        cargo "${args[@]}" --precompress "$@"
+        return
+    fi
+
+    # The server reads the frontend's hash.txt and precompressed assets at runtime.
+    local frontend_pid= server_pid= status=0
+    trap '
+        if [[ -n "$frontend_pid" ]]; then kill "$frontend_pid" 2>/dev/null || :; fi
+        if [[ -n "$server_pid" ]]; then kill "$server_pid" 2>/dev/null || :; fi
+        wait || :
+    ' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    cargo "${args[@]}" --frontend-only --precompress "$@" &
+    frontend_pid=$!
+    cargo "${args[@]}" --server-only "$@" &
+    server_pid=$!
+
+    wait "$frontend_pid" || status=$?
+    frontend_pid=
+    wait "$server_pid" || status=$?
+    server_pid=
+    return "$status"
+)
+
 slot_port() {
     case "$1" in
         blue)  echo 3000 ;;

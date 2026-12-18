@@ -20,15 +20,16 @@ pub async fn serve_precompressed(
     request: ServiceRequest,
     next: Next<impl MessageBody + 'static>,
 ) -> Result<ServiceResponse<impl MessageBody>, Error> {
-    if let Some(file) = precompressed_file(&request).await {
-        let mut response = file.into_response(request.request());
-        response
-            .headers_mut()
-            .append(header::VARY, HeaderValue::from_static("Accept-Encoding"));
-        return Ok(request.into_response(response).map_into_left_body());
-    }
-
-    Ok(next.call(request).await?.map_into_right_body())
+    let mut response = if let Some(file) = precompressed_file(&request).await {
+        let response = file.into_response(request.request());
+        request.into_response(response).map_into_left_body()
+    } else {
+        next.call(request).await?.map_into_right_body()
+    };
+    response
+        .headers_mut()
+        .append(header::VARY, HeaderValue::from_static("Accept-Encoding"));
+    Ok(response)
 }
 
 async fn precompressed_file(request: &ServiceRequest) -> Option<NamedFile> {
@@ -152,6 +153,13 @@ mod tests {
             ),
             ("/pkg/app.wasm", "gzip", "gzip", "application/wasm", "gzip"),
             (
+                "/pkg/app.wasm",
+                "br;q=0.5, gzip",
+                "gzip",
+                "application/wasm",
+                "gzip",
+            ),
+            (
                 "/pkg/gzip-only.wasm",
                 "gzip, br",
                 "gzip",
@@ -200,6 +208,10 @@ mod tests {
                 .to_request();
             let response = test::call_service(&app, request).await;
             assert!(response.status().is_success());
+            assert!(response
+                .headers()
+                .get_all(header::VARY)
+                .any(|value| value == "Accept-Encoding"));
             assert_eq!(
                 test::read_body(response).await.as_ref(),
                 expected.as_bytes()

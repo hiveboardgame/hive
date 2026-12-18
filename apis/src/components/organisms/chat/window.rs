@@ -32,7 +32,7 @@ use crate::{
     },
 };
 use chrono::{DateTime, Duration, Utc};
-use leptos::{either::Either, html, leptos_dom::helpers::request_animation_frame, prelude::*};
+use leptos::{html, leptos_dom::helpers::request_animation_frame, prelude::*};
 use leptos_router::hooks::use_params_map;
 use shared_types::{ConversationKey, GameId, GameThread};
 use std::sync::{
@@ -468,16 +468,15 @@ pub fn GameChatWindow(#[prop(into)] selected_thread: Signal<GameThread>) -> impl
     view! {
         {move || match conversation.get() {
             Some(conversation) => {
-                Either::Left(view! { <ResolvedChatWindow conversation compact=true muted_peer /> })
+                view! { <ResolvedChatWindow conversation compact=true muted_peer /> }.into_any()
             }
             None => {
-                Either::Right(
-                    view! {
-                        <div class="flex justify-center items-center h-full text-sm text-gray-500 dark:text-gray-400">
-                            {t!(i18n, messages.chat.loading)}
-                        </div>
-                    },
-                )
+                view! {
+                    <div class="flex justify-center items-center h-full text-sm text-gray-500 dark:text-gray-400">
+                        {t!(i18n, messages.chat.loading)}
+                    </div>
+                }
+                    .into_any()
             }
         }}
     }

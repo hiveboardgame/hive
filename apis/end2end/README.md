@@ -31,16 +31,16 @@ npm test
 
 `npm test` creates an empty `hive_e2e_test_<random>` database using the selected
 `TEST_DATABASE_URL` connection. That role needs permission to create databases.
-The runner snapshots this checkout's site assets under `target/e2e-sites/<run>` and
-uses `llvm-strip --strip-all` to write the source WASM directly into the snapshot.
-This removes non-executable debug symbols (the development name section can exceed
-250 MB); the watcher keeps its original assets. The snapshot is removed after the run.
-The runner starts this checkout's debug application on a free loopback port; normal
-startup applies the production migrations. It stops its own process and drops only
+The runner snapshots this checkout's site assets under `target/e2e-sites/<run>`.
+For development assets, it writes a symbol-stripped WASM file into the snapshot
+while preserving the watcher's original file. Hashed release assets are copied
+byte for byte. The snapshot is removed after the run. The runner starts the
+selected application on a free loopback port and applies the production migrations.
+It stops its own process and drops only
 its generated database on success, failure, or SIGINT/SIGTERM interruption. It never resets the
 development database or the shared Rust integration-test database.
 
-The app uses a debug build with normal development HTTP cookies. Tests do not
+The runner uses development HTTP cookies. Tests do not
 intercept API responses, rewrite cookies, or replace application WebSocket messages.
 The reconnect scenario deliberately severs and restores one real WebSocket transport.
 Service workers are disabled: these checks do not claim PWA/offline-shell coverage.
@@ -58,25 +58,23 @@ Account deletion is never fixture cleanup.
 
 ## CI asset build
 
-CI builds the debug server once and the optimized frontend once. Native dev/test
-profiles disable debug-info generation up front. The frontend retains development
-assertions to match the server's HTTP cookie policy, while stripping symbols, enabling
-LTO/size optimization and running `wasm-opt` through cargo-leptos.
-Both builds use erased components so their hydration markers agree. `LEPTOS_WATCH`
-is unset before compilation because Leptos also embeds compile-time reload markers:
+CI uses the same hashed, Brotli-precompressed split release command as deployment.
+Both halves retain development assertions for the loopback runner's HTTP cookies.
+CI requires a Brotli entry WASM no larger than 1,550,000 bytes and at least one
+deferred route module. `LEPTOS_WATCH` is unset before compilation because Leptos
+embeds compile-time reload markers.
 
 ```sh
-env -u LEPTOS_WATCH LEPTOS_SITE_ROOT=target/e2e-site cargo leptos build --server-only
 env -u LEPTOS_WATCH LEPTOS_SITE_ROOT=target/e2e-site \
+  CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true \
   CARGO_PROFILE_WASM_RELEASE_DEBUG_ASSERTIONS=true \
-  CARGO_PROFILE_WASM_RELEASE_STRIP=symbols \
-  RUSTFLAGS='-Z threads=8 --cfg erase_components' \
-  cargo leptos build --release --frontend-only
+  bash -c '. scripts/lib.sh; build_release'
 cd apis/end2end
-PLAYWRIGHT_SITE_ROOT=target/e2e-site npm test
+PLAYWRIGHT_SITE_ROOT=target/e2e-site \
+  PLAYWRIGHT_APP_BIN="$PWD/../../.cargo/target/release/apis" npm test
 ```
 
-CI also strips the server and fixture executables after building them.
+CI also strips the fixture executable after building it.
 Only test reports, failure traces/screenshots, and logs are uploaded, not build outputs.
 This separate output leaves an active watcher's site assets untouched. The local
 watcher build remains supported for quick iteration; it receives the same final
@@ -98,8 +96,8 @@ base, or all commits in a push to `main`. Changes limited to `scripts/`,
 Documentation includes root Markdown files, `apis/README.md`,
 `apis/end2end/README.md`, and README files outside the application crates.
 Cargo manifests and lockfiles, toolchain files, and `.cargo/`
-configuration always count as relevant, including those inside otherwise excluded
-directories. Other paths run the suite, including application Markdown assets,
+configuration always count as relevant, as does the shared release command in
+`scripts/lib.sh`. Other paths run the suite, including application Markdown assets,
 migrations, runtime configuration, and the browser workflow itself. Renames check
 both old and new paths; uncertain comparisons run the suite.
 
@@ -128,7 +126,7 @@ pinch use Chromium's touch-input protocol and run on Chromium mobile only. WebKi
 mobile uses real tap input for the shared analysis/file journeys. Firefox narrow is
 desktop Firefox at a handset viewport, **not Firefox Android touch coverage**.
 
-No tests are skipped or expected to fail. Retries are disabled, and flaky outcomes
+The blocked-module recovery tests run on split release packages. Retries are disabled, and flaky outcomes
 fail the run even if retries are explicitly enabled for investigation. CI uses one
 worker; local runs default to two. Per-test deadlines remain bounded, while full-matrix and repeat runs have no fixed suite deadline. Use `--global-timeout=<milliseconds>` when an overall limit is needed; CI retains its job deadline. Acceptance includes repeated first-attempt passes
 at the configured concurrency. CI evaluates pushes to `main` and pull requests

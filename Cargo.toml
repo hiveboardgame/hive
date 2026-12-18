@@ -7,11 +7,27 @@ all = { level = "warn", priority = -1 }
 # Diesel's QueryableByName derive generates explicit field initializers.
 redundant_field_names = "allow"
 
-# need to be applied only to wasm build
+[profile.dev]
+# Keep source locations in backtraces while reducing code generation and linking work.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+# Keep line tables for workspace crates. Dependencies add little to app backtraces.
+debug = 0
+
+[profile.wasm-dev]
+inherits = "dev"
+# Optimize the browser bundle for size while retaining incremental compilation.
+opt-level = "z"
+codegen-units = 64
+lto = "off"
+debug = 0
+# The linker can omit the large symbol names before wasm-bindgen reads the module.
+strip = "symbols"
+
 [profile.release]
-codegen-units = 1
-lto = true
-opt-level = 'z'
+# Keep the native release optimized for runtime with parallel code generation.
+opt-level = 2
 
 [workspace.dependencies]
 actix-files = { version = "0.6" }
@@ -61,7 +77,7 @@ itertools = "0.15"
 jsonwebtoken = { version = "10.2.0", features = ["rust_crypto"] }
 lazy_static = "1.5"
 leptos = { version = "0.8.20", features = ["nightly"] }
-leptos-use = { version = "0.19" }
+leptos-use = { version = "0.19", default-features = false }
 leptos_actix = { version = "0.8.7" }
 leptos-chartistry = { version = "0.2" }
 leptos_i18n = { version = "0.6.2", features = ["plurals"] }
@@ -88,7 +104,7 @@ url = "2"
 serde = { version = "1" }
 serde_json = { version = "1" }
 serde_with = { version = "3.14" }
-server_fn = { version = "0.8.13", features = ["cbor"] }
+server_fn = { version = "0.8.13", features = ["msgpack"] }
 sha2 = "0.11"
 simple_logger = "5.0"
 skillratings = "0.29"
@@ -144,6 +160,6 @@ web-sys = { version = "0.3.103", features = [
 [profile.wasm-release]
 inherits = "release"
 opt-level = 'z'
-lto = true
+lto = "fat"
 codegen-units = 1
 panic = "abort"

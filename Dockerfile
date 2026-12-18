@@ -9,6 +9,7 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY rust-toolchain.toml ./
+COPY .cargo/cargo-leptos-version .cargo/cargo-leptos-version
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
     sh -s -- -y --profile minimal --default-toolchain none && \
     rustup toolchain install --no-self-update
@@ -19,13 +20,13 @@ RUN wget --progress=dot:giga https://github.com/cargo-bins/cargo-binstall/releas
     tar -xvf cargo-binstall-x86_64-unknown-linux-musl.tgz && \
     cp cargo-binstall /usr/local/cargo/bin && \
     # Install cargo-leptos
-    cargo binstall cargo-leptos -y
+    cargo binstall -y --locked --version "=$(cat .cargo/cargo-leptos-version)" cargo-leptos
 
 # Copy the application source code
 COPY . .
 
 # Build the app
-RUN LEPTOS_HASH_FILES=true cargo leptos build -r -P -vv
+RUN bash -c '. scripts/lib.sh; build_release -vv'
 
 FROM debian:bookworm-slim AS runner
 # Copy only the runtime artifacts from the builder stage.

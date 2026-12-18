@@ -8,26 +8,32 @@ pub mod challenge_bot;
 pub mod challenge_create;
 pub mod challenge_view;
 pub mod config;
-pub mod donate;
+#[cfg(feature = "ssr")]
+mod donate;
 pub mod external_link;
 pub mod faq;
 pub mod forgot_password;
 pub mod game_search;
 pub mod home;
+mod information;
 pub mod login;
 pub mod messages;
 pub mod notifications;
 pub mod play;
-pub mod privacy;
+#[cfg(feature = "ssr")]
+mod privacy;
 pub mod profile_view;
 pub mod puzzles;
 pub mod register;
 pub mod reset_password;
-pub mod resources;
+#[cfg(feature = "ssr")]
+mod resources;
+pub(crate) mod route_views;
 pub mod rules;
 pub mod rules_summary;
 pub mod strategy;
-pub mod terms;
+#[cfg(feature = "ssr")]
+mod terms;
 pub mod top_players;
 pub mod tournament;
 pub mod tournament_create;

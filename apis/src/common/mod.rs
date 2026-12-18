@@ -102,6 +102,7 @@ pub use locale::parse_locale;
 #[cfg(feature = "ssr")]
 pub(crate) use locale::request_locale;
 pub use markdown::markdown_to_html;
+pub(crate) use markdown::render_banner_markdown;
 pub use move_info::MoveInfo;
 pub use overlay_paint::OverlayPaint;
 pub(crate) use password::{

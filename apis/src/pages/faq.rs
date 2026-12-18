@@ -1,3 +1,5 @@
+use super::information::InformationContent;
+#[cfg(feature = "ssr")]
 use crate::{
     common::{
         render_text_prop,
@@ -8,14 +10,15 @@ use crate::{
         HIVEGAME_DISCORD_URL,
         WORLD_HIVE_DISCORD_URL,
     },
-    components::{
-        layouts::{page_header::PageHeader, page_shell::PageShell},
-        molecules::panel::Panel,
-    },
+    components::molecules::panel::Panel,
+};
+use crate::{
+    components::layouts::{page_header::PageHeader, page_shell::PageShell},
     i18n::*,
 };
 use leptos::{html, leptos_dom::helpers::request_animation_frame_with_handle, prelude::*};
 use leptos_icons::Icon;
+#[cfg(feature = "ssr")]
 use shared_types::tournament::{
     round_robin::Criterion as RoundRobin,
     swiss::Criterion as Swiss,
@@ -23,6 +26,7 @@ use shared_types::tournament::{
 };
 use web_sys::Element;
 
+#[cfg(feature = "ssr")]
 #[component]
 fn FaqSection(
     children: Children,
@@ -36,6 +40,7 @@ fn FaqSection(
     }
 }
 
+#[cfg(feature = "ssr")]
 #[component]
 fn FaqItem(children: Children, #[prop(into)] question: TextProp) -> impl IntoView {
     view! {
@@ -59,6 +64,7 @@ fn FaqItem(children: Children, #[prop(into)] question: TextProp) -> impl IntoVie
     }
 }
 
+#[cfg(feature = "ssr")]
 fn glossary_term(name: impl IntoView, explanation: impl IntoView) -> impl IntoView {
     view! {
         <div>
@@ -68,6 +74,7 @@ fn glossary_term(name: impl IntoView, explanation: impl IntoView) -> impl IntoVi
     }
 }
 
+#[cfg(feature = "ssr")]
 fn criterion_term(criterion: impl StandingsCriterionChoice) -> impl IntoView {
     let i18n = use_i18n();
     glossary_term(
@@ -104,10 +111,11 @@ pub fn Faq() -> impl IntoView {
     let results = RwSignal::new(None::<usize>);
     let faq_ref = NodeRef::<html::Div>::new();
     let input_ref = NodeRef::<html::Input>::new();
+    let sections = Resource::new(move || i18n.get_locale(), render_faq_sections);
 
     Effect::new(move |_| {
         let query = query.get().trim().to_lowercase();
-        let _ = i18n.get_locale();
+        sections.track();
         if let Some(root) = faq_ref.get() {
             // Wait for translated children to update before reading their text.
             if let Ok(frame) = request_animation_frame_with_handle(move || {
@@ -118,9 +126,6 @@ pub fn Faq() -> impl IntoView {
             }
         }
     });
-    let rel = "external noopener";
-    let target = "_blank";
-    let link_class = "ui-text-link";
     view! {
         <PageShell>
             <PageHeader
@@ -176,7 +181,20 @@ pub fn Faq() -> impl IntoView {
                     }}
                 </p>
             </div>
-            <div node_ref=faq_ref class="flex flex-col gap-6">
+            <InformationContent content=sections class="flex flex-col gap-6" node_ref=faq_ref />
+        </PageShell>
+    }
+}
+
+#[server(input = server_fn::codec::GetUrl)]
+async fn render_faq_sections(locale: Locale) -> Result<String, ServerFnError> {
+    Ok(super::information::render_in_locale(locale, || {
+        let i18n = use_i18n();
+        let rel = "external noopener";
+        let target = "_blank";
+        let link_class = "ui-text-link";
+        view! {
+            <>
                 <FaqSection
                     title=move || { t_string!(i18n, faq.sections.getting_started) }
                     icon=icondata_lu::LuBookOpen
@@ -670,7 +688,24 @@ pub fn Faq() -> impl IntoView {
                         </p>
                     </FaqItem>
                 </FaqSection>
-            </div>
-        </PageShell>
+            </>
+        }
+        .to_html()
+    }))
+}
+
+#[cfg(all(test, feature = "ssr"))]
+mod tests {
+    use super::*;
+
+    #[actix_web::test]
+    async fn serves_localized_faq_sections() {
+        let _ = leptos_actix::generate_route_list(crate::app::App);
+        let english = render_faq_sections(Locale::en).await.unwrap();
+        let french = render_faq_sections(Locale::fr).await.unwrap();
+        assert!(english.contains("<details"));
+        assert!(english.contains("What is Hive?"));
+        assert!(french.contains("<details"));
+        assert!(french.contains("est-ce que Hive ?"));
     }
 }

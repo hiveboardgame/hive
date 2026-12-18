@@ -11,6 +11,7 @@ pub mod email;
 pub mod functions;
 pub mod hiveground;
 pub mod hooks;
+mod hydration;
 #[cfg(feature = "ssr")]
 pub mod jobs;
 #[cfg(feature = "ssr")]
@@ -24,22 +25,52 @@ pub mod websocket;
 // leptos_i18n::load_locales!();
 include!(concat!(env!("OUT_DIR"), "/i18n/mod.rs"));
 
-use cfg_if::cfg_if;
+#[cfg(feature = "hydrate")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn hydrate() {
+    use leptos::prelude::*;
 
-cfg_if! {
-if #[cfg(feature = "hydrate")] {
+    #[cfg(feature = "split-routes")]
+    std::panic::set_hook(Box::new(|info| {
+        // Leptos's generated lazy-route loader panics when a split download fails.
+        if info
+            .payload_as_str()
+            .is_some_and(|message| message.starts_with("load callback should succeed:"))
+        {
+            if let Ok(event) = web_sys::Event::new("hive-route-load-failed") {
+                let _ = window().dispatch_event(&event);
+            }
+        }
+        console_error_panic_hook::hook(info);
+    }));
+    #[cfg(not(feature = "split-routes"))]
+    console_error_panic_hook::set_once();
 
-  use wasm_bindgen::prelude::wasm_bindgen;
+    let ready = ArcRwSignal::new(false);
+    let mount = {
+        let ready = ready.clone();
+        move || {
+            hydration::provide_hydration_ready(ready);
+            app::App()
+        }
+    };
 
-    #[wasm_bindgen]
-    pub fn hydrate() {
-      use app::*;
-
-      console_error_panic_hook::set_once();
-
-      leptos::mount::hydrate_body(App);
+    #[cfg(feature = "split-routes")]
+    wasm_bindgen_futures::spawn_local(async move {
+        let body = document().body().expect("the app has a document body");
+        leptos::mount::hydrate_from_async(body, mount)
+            .await
+            .forget();
+        ready.set(true);
+        if let Ok(event) = web_sys::Event::new("hive-hydrated") {
+            let _ = window().dispatch_event(&event);
+        }
+    });
+    #[cfg(not(feature = "split-routes"))]
+    {
+        leptos::mount::hydrate_body(mount);
+        ready.set(true);
     }
-}
 }
 
 #[cfg(test)]

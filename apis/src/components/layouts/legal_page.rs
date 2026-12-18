@@ -1,9 +1,6 @@
 use crate::{
     common::{GITHUB_ISSUES_URL, HIVEGAME_DISCORD_URL},
-    components::{
-        layouts::{page_header::PageHeader, page_shell::PageShell},
-        molecules::panel::Panel,
-    },
+    components::{layouts::page_header::PageHeader, molecules::panel::Panel},
 };
 use leptos::prelude::*;
 
@@ -15,11 +12,11 @@ pub fn LegalPage(
     children: Children,
 ) -> impl IntoView {
     view! {
-        <PageShell attr:lang="en">
+        <>
             <PageHeader title=title subtitle=format!("Last updated {last_updated}") />
             <p class="ui-notice">{summary}</p>
             {children()}
-        </PageShell>
+        </>
     }
 }
 
