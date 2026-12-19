@@ -51,7 +51,7 @@ pub fn DisplayTimer(placement: Placement, vertical: bool) -> impl IntoView {
     let panel_class = if vertical {
         "contents"
     } else {
-        "grid h-16 w-full shrink-0 grid-cols-2 ui-board-side-panel short:h-auto short:min-h-10 short:flex-1 short:grid-rows-2 lg:short:min-h-14"
+        "grid relative h-16 w-full shrink-0 grid-cols-2 ui-board-side-panel short:h-auto short:min-h-10 short:flex-1 short:grid-rows-2 lg:short:min-h-14"
     };
     let timer = expect_context::<TimerSignal>().signal;
     let active_side = Memo::new(move |_| {

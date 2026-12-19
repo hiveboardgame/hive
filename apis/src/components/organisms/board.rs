@@ -7,10 +7,11 @@ use crate::{
             annotations_layer::AnnotationsLayer,
             board_pieces::BoardPieces,
             drag_ghost::DragGhost,
+            hex_grid::HexGridLayer,
             history_pieces::HistoryPieces,
         },
     },
-    hiveground::{DisplayScope, DisplayedPosition, HivegroundInteraction},
+    hiveground::{DisplayScope, DisplayedPosition, GridArea, GridSurface, HivegroundInteraction},
     hooks::{move_animation::use_move_animation, piece_drag::use_piece_drag},
     providers::{
         analysis::{AnalysisContext, NodeId},
@@ -190,6 +191,15 @@ impl ViewBoxControls {
         self.y = center_y - self.height / 2.0;
     }
 
+    fn grid_area(&self) -> GridArea {
+        GridArea::around_view_box(
+            self.x - self.x_transform,
+            self.y - self.y_transform,
+            self.width,
+            self.height,
+        )
+    }
+
     fn recover_offscreen(&mut self, tiles: &[TileBounds], width: f32, height: f32) -> bool {
         let Some(first) = tiles.first() else {
             return false;
@@ -255,6 +265,7 @@ enum StackExpansionResetKey {
 pub fn Board(
     interaction: HivegroundInteraction,
     history_board: Memo<HiveBoard>,
+    #[prop(optional)] grid_extends_right: bool,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     let game_state = expect_context::<GameStateStore>();
@@ -389,6 +400,15 @@ pub fn Board(
         let bg = config.with(|c| c.tile.get_effective_background_color(c.prefers_dark));
         format!("background-color: {bg}")
     });
+    let grid_clip = if grid_extends_right {
+        "clip-path: inset(0 -100vw 0 0)"
+    } else {
+        "clip-path: inset(0)"
+    };
+    let grid_ink = expect_context::<Config>().board_grid_ink();
+    let grid_area = Signal::derive(move || viewbox_signal.with(ViewBoxControls::grid_area));
+    let grid_occupied =
+        Signal::derive(move || displayed_board.with(|board| board.all_taken_positions().collect()));
 
     setup_stack_expansion_events(
         viewbox_ref,
@@ -833,13 +853,31 @@ pub fn Board(
     });
     view! {
         <div node_ref=div_ref class=board_style style=background_style>
-
+            // Its own svg so the grid can run on under the side column while pieces stay clipped
+            // to the board; apart from g_ref, whose bounding box decides whether the hive is in view.
+            <svg
+                class="overflow-visible absolute inset-0 pointer-events-none"
+                style=grid_clip
+                width="100%"
+                height="100%"
+                viewBox=viewbox_string
+                aria-hidden="true"
+            >
+                <g transform=transform>
+                    <HexGridLayer
+                        surface=GridSurface::BigBoard
+                        occupied=grid_occupied
+                        area=grid_area
+                        ink=grid_ink
+                    />
+                </g>
+            </svg>
             <svg
                 data-testid="hive-board"
                 width="100%"
                 height="100%"
                 viewBox=viewbox_string
-                class=move || format!("touch-none transition-none {}", history_style())
+                class=move || format!("relative touch-none transition-none {}", history_style())
                 node_ref=viewbox_ref
                 xmlns="http://www.w3.org/2000/svg"
             >
@@ -1396,6 +1434,19 @@ mod tests {
             },
         ];
         assert!(viewbox.recover_offscreen(&tiles, 390.0, 640.0));
+    }
+
+    #[test]
+    fn the_grid_covers_the_panned_view_in_the_board_space() {
+        let mut viewbox = ViewBoxControls::new();
+        viewbox.x = 120.0;
+        viewbox.y = -80.0;
+        viewbox.width = 390.0;
+        viewbox.height = 640.0;
+        viewbox.x_transform = -700.0;
+        viewbox.y_transform = 300.0;
+        let area = viewbox.grid_area();
+        assert!(area.contains(820.0, -380.0, 390.0, 640.0));
     }
 
     #[test]

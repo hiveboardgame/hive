@@ -16,7 +16,7 @@ pub fn GameDetailsPanel() -> impl IntoView {
         Memo::new(move |_| game_response.with(|game_response| game_response.is_some()));
     let details_class = move || {
         format!(
-            "group select-none shrink-0 ui-board-side-panel {}",
+            "group relative select-none shrink-0 ui-board-side-panel {}",
             if has_game_response() { "" } else { "hidden" },
         )
     };

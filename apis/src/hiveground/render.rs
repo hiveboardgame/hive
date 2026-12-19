@@ -11,7 +11,7 @@ pub use preview::{board_to_png, board_to_svg, PreviewOpts};
 #[cfg(feature = "ssr")]
 mod preview {
     use crate::{
-        common::{namespace_svg, resolve_piece_paint, ShadowHref, SvgPos, TileDesign},
+        common::{namespace_svg, resolve_piece_paint, tile_width, ShadowHref, SvgPos, TileDesign},
         hiveground::{build_static_render_model, PieceShadow, RenderLayerKind},
         providers::config::TileOptions,
     };
@@ -36,7 +36,6 @@ mod preview {
 
     // Match `PieceGlyph` so previews do not drift from the live board.
     const GLYPH_TRANSFORM: &str = "scale(0.56, 0.56) translate(-45, -50)";
-    const TILE_W: f32 = 88.337 * 0.56;
     const TILE_H: f32 = 104.229 * 0.56;
     const PADDING: f32 = 48.0;
     // Tiny openings look noisy if a single tile fills the card.
@@ -103,7 +102,7 @@ mod preview {
 
         let (w, h) = (opts.width as f32, opts.height as f32);
         let wrapper = if min_x <= max_x {
-            let content_w = (max_x - min_x) + TILE_W;
+            let content_w = (max_x - min_x) + tile_width();
             let content_h = (max_y - min_y) + TILE_H;
             let scale = ((w - 2.0 * PADDING) / content_w)
                 .min((h - 2.0 * PADDING) / content_h)

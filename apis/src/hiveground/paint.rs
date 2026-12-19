@@ -11,9 +11,16 @@ pub struct HivegroundPaint {
 }
 
 impl HivegroundPaint {
+    // Grid settings don't change how pieces look; leaving them out keeps every piece from
+    // re-rendering when the grid is toggled.
     pub fn new(tile_options: &TileOptions) -> Self {
         Self {
-            tile_options: tile_options.clone(),
+            tile_options: TileOptions {
+                hex_grid: Default::default(),
+                hex_grid_style: Default::default(),
+                hex_grid_scope: Default::default(),
+                ..tile_options.clone()
+            },
         }
     }
 
@@ -49,7 +56,7 @@ impl HivegroundPaint {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::TileDesign;
+    use crate::common::{HexGrid, HexGridScope, HexGridStyle, TileDesign};
 
     fn piece(piece: &str) -> Piece {
         piece.parse().expect("test piece parses")
@@ -64,6 +71,21 @@ mod tests {
         assert_eq!(
             paint.tile_href.0,
             "/assets/tiles/official/official.svg#white"
+        );
+    }
+
+    #[test]
+    fn grid_settings_leave_the_paint_unchanged() {
+        let gridded = TileOptions {
+            hex_grid: HexGrid::FadeOut,
+            hex_grid_style: HexGridStyle::Outlines,
+            hex_grid_scope: HexGridScope::Everywhere,
+            ..TileOptions::default()
+        };
+
+        assert_eq!(
+            HivegroundPaint::new(&gridded),
+            HivegroundPaint::new(&TileOptions::default())
         );
     }
 

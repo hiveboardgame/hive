@@ -1,11 +1,17 @@
-use crate::common::{
-    AnimationSpeed,
-    MoveConfirm,
-    StackNumberStyle,
-    TileDesign,
-    TileDots,
-    TileRotation,
-    SECURE_COOKIES,
+use crate::{
+    common::{
+        AnimationSpeed,
+        HexGrid,
+        HexGridScope,
+        HexGridStyle,
+        MoveConfirm,
+        StackNumberStyle,
+        TileDesign,
+        TileDots,
+        TileRotation,
+        SECURE_COOKIES,
+    },
+    hiveground::GridInk,
 };
 use codee::{binary::MsgpackSerdeCodec, string::Base64};
 use leptos::prelude::*;
@@ -29,6 +35,12 @@ pub struct TileOptions {
     pub rotation: TileRotation,
     pub dots: TileDots,
     pub background_color: Option<String>,
+    #[serde(default)]
+    pub hex_grid: HexGrid,
+    #[serde(default)]
+    pub hex_grid_style: HexGridStyle,
+    #[serde(default)]
+    pub hex_grid_scope: HexGridScope,
 }
 
 impl TileOptions {
@@ -131,6 +143,41 @@ impl Config {
         let config = self.0;
         Signal::derive(move || config.with(|config| config.animation_speed))
     }
+
+    pub fn hex_grid(&self) -> Signal<HexGrid> {
+        let config = self.0;
+        Signal::derive(move || config.with(|config| config.tile.hex_grid))
+    }
+
+    pub fn hex_grid_style(&self) -> Signal<HexGridStyle> {
+        let config = self.0;
+        Signal::derive(move || config.with(|config| config.tile.hex_grid_style))
+    }
+
+    pub fn hex_grid_scope(&self) -> Signal<HexGridScope> {
+        let config = self.0;
+        Signal::derive(move || config.with(|config| config.tile.hex_grid_scope))
+    }
+
+    pub fn board_grid_ink(&self) -> Signal<GridInk> {
+        let config = self.0;
+        Memo::new(move |_| {
+            config.with(|config| {
+                GridInk::for_board(
+                    &config
+                        .tile
+                        .get_effective_background_color(config.prefers_dark),
+                    config.prefers_dark,
+                )
+            })
+        })
+        .into()
+    }
+
+    pub fn theme_grid_ink(&self) -> Signal<GridInk> {
+        let config = self.0;
+        Memo::new(move |_| config.with(|config| GridInk::for_theme(config.prefers_dark))).into()
+    }
 }
 
 pub fn provide_config() {
@@ -228,5 +275,94 @@ mod tests {
         assert!(decoded.show_reserve_counts);
         assert_eq!(decoded.stack_number_style, StackNumberStyle::Hexes);
         assert_eq!(decoded.animation_speed, AnimationSpeed::Off);
+    }
+
+    #[derive(Serialize)]
+    struct TileOptionsBeforeHexGrid {
+        design: TileDesign,
+        rotation: TileRotation,
+        dots: TileDots,
+        background_color: Option<String>,
+    }
+
+    #[derive(Serialize)]
+    struct ConfigBeforeHexGrid {
+        confirm_mode: HashMap<GameSpeed, MoveConfirm>,
+        tile: TileOptionsBeforeHexGrid,
+        prefers_sound: bool,
+        prefers_dark: bool,
+        allow_preselect: bool,
+        video_dismissed: bool,
+        allow_premove: bool,
+        drag_and_drop: bool,
+        show_stack_height: bool,
+        show_reserve_counts: bool,
+        stack_number_style: StackNumberStyle,
+    }
+
+    #[test]
+    fn cookie_saved_before_hex_grid_decodes_with_the_grid_off() {
+        let defaults = ConfigOpts::default();
+        let old_cookie = MsgpackSerdeCodec::encode(&ConfigBeforeHexGrid {
+            confirm_mode: defaults.confirm_mode.clone(),
+            tile: TileOptionsBeforeHexGrid {
+                design: TileDesign::Carbon3D,
+                rotation: TileRotation::Yes,
+                dots: TileDots::Angled,
+                background_color: Some("#123456".to_string()),
+            },
+            prefers_sound: true,
+            prefers_dark: true,
+            allow_preselect: true,
+            video_dismissed: true,
+            allow_premove: true,
+            drag_and_drop: true,
+            show_stack_height: true,
+            show_reserve_counts: true,
+            stack_number_style: StackNumberStyle::Hexes,
+        })
+        .expect("old config encodes");
+
+        let decoded: ConfigOpts =
+            MsgpackSerdeCodec::decode(&old_cookie).expect("old cookie still decodes");
+
+        assert_eq!(
+            decoded,
+            ConfigOpts {
+                confirm_mode: defaults.confirm_mode,
+                tile: TileOptions {
+                    design: TileDesign::Carbon3D,
+                    rotation: TileRotation::Yes,
+                    dots: TileDots::Angled,
+                    background_color: Some("#123456".to_string()),
+                    hex_grid: HexGrid::None,
+                    hex_grid_style: HexGridStyle::WholeHexes,
+                    hex_grid_scope: HexGridScope::BigBoards,
+                },
+                prefers_sound: true,
+                prefers_dark: true,
+                allow_preselect: true,
+                video_dismissed: true,
+                allow_premove: true,
+                drag_and_drop: true,
+                show_stack_height: true,
+                show_reserve_counts: true,
+                stack_number_style: StackNumberStyle::Hexes,
+                animation_speed: AnimationSpeed::Off,
+            }
+        );
+    }
+
+    #[test]
+    fn hex_grid_settings_survive_a_round_trip() {
+        let mut config = ConfigOpts::default();
+        config.tile.hex_grid = HexGrid::FadeOut;
+        config.tile.hex_grid_style = HexGridStyle::Outlines;
+        config.tile.hex_grid_scope = HexGridScope::Everywhere;
+
+        let cookie = MsgpackSerdeCodec::encode(&config).expect("config encodes");
+        let decoded: ConfigOpts = MsgpackSerdeCodec::decode(&cookie).expect("config decodes");
+
+        assert_eq!(decoded, config);
     }
 }

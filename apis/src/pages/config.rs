@@ -9,6 +9,7 @@ use crate::{
             config_flag_toggle::{ConfigFlag, ConfigFlagToggle},
             confirm_mode_toggle::ConfirmModeToggle,
             darkmode_toggle::{DarkModeToggle, DarkModeToggleVariant},
+            hex_grid_toggle::HexGridToggle,
             preview_tiles::PreviewTiles,
             stack_number_style_toggle::StackNumberStyleToggle,
             takeback_conf::TakebackConf,
@@ -74,6 +75,9 @@ pub fn Config() -> impl IntoView {
                                         </div>
                                         <BackgroundColorToggle />
                                     </div>
+                                </div>
+                                <div class="ui-setting-group">
+                                    <HexGridToggle />
                                 </div>
                             </div>
                             <div class="flex flex-col order-first gap-2 lg:order-none ui-setting-group">

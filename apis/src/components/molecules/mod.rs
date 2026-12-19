@@ -20,6 +20,7 @@ pub mod game_previews;
 pub mod game_row;
 pub mod game_thread_toggle;
 pub mod hamburger;
+pub mod hex_grid;
 pub mod history_controls;
 pub mod history_pieces;
 pub mod hiveground_stack;

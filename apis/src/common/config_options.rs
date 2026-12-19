@@ -187,6 +187,28 @@ impl AnimationSpeed {
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum HexGrid {
+    #[default]
+    None,
+    Solid,
+    FadeOut,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum HexGridStyle {
+    #[default]
+    WholeHexes,
+    Outlines,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum HexGridScope {
+    #[default]
+    BigBoards,
+    Everywhere,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub enum StackNumberStyle {
     #[default]
     Circles,
