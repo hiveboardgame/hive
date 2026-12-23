@@ -20,6 +20,8 @@ pub mod refocus;
 pub mod schedules;
 mod snapshot;
 mod sounds;
+#[cfg(test)]
+mod test_fixtures;
 pub mod timer;
 mod tournament_store;
 pub mod websocket;

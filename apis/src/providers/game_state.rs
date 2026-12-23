@@ -91,6 +91,17 @@ impl GameStateStore {
         });
     }
 
+    // The game can start or move on while it is being fetched. The held response is then the
+    // newer one, but the board may only have replayed its last move, so rebuild from it.
+    pub(crate) fn apply_fetched_response(&self, timer: &TimerSignal, fetched: GameResponse) {
+        let newest = self
+            .game_response()
+            .get_untracked()
+            .filter(|held| held.game_id == fetched.game_id && held.updated_at > fetched.updated_at)
+            .unwrap_or(fetched);
+        self.apply_authoritative_response(timer, &newest);
+    }
+
     pub(crate) fn replace(&self, game_state: GameState) {
         self.store.set(game_state);
     }
@@ -676,12 +687,12 @@ fn takeback_allowed_for_response(game_response: &GameResponse) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::responses::UserResponse;
+    use crate::providers::test_fixtures::game_response;
     use chrono::Utc;
     use hive_lib::Direction as BoardDirection;
     use leptos::prelude::Owner;
-    use shared_types::{Conclusion, GameSpeed, GameStart, TimeMode, TournamentGameResult};
-    use std::{collections::HashMap, time::Duration};
+    use shared_types::{GameSpeed, GameStart, TimeMode};
+    use std::time::Duration;
 
     fn piece(piece: &str) -> Piece {
         piece.parse().expect("test piece parses")
@@ -690,6 +701,46 @@ mod tests {
     fn with_store(test: impl FnOnce(GameStateStore)) {
         let owner = Owner::new();
         owner.with(|| test(GameStateStore::new()));
+    }
+
+    #[test]
+    fn a_fetch_never_replaces_a_newer_response() {
+        with_store(|game_state| {
+            let timer = TimerSignal::new();
+            let mut fetched = game_response_with_valid_history("game-a");
+            fetched.game_start = GameStart::Ready;
+            fetched.game_status = GameStatus::NotStarted;
+            let mut newer = fetched.clone();
+            newer.game_status = GameStatus::InProgress;
+            newer.updated_at += chrono::Duration::seconds(1);
+
+            game_state.set_game_response(newer.clone());
+            assert!(game_state
+                .state()
+                .with_untracked(|state| state.history.moves.is_empty()));
+            game_state.apply_fetched_response(&timer, fetched.clone());
+
+            let held = game_state.game_response().get_untracked().unwrap();
+            assert_eq!(held.game_status, GameStatus::InProgress);
+            assert_eq!(
+                game_state.white_id().get_untracked(),
+                Some(newer.white_player.uid)
+            );
+            assert_eq!(
+                game_state
+                    .state()
+                    .with_untracked(|state| state.history.moves.clone()),
+                newer.history
+            );
+
+            let mut other_game = game_response_with_valid_history("game-b");
+            other_game.updated_at = fetched.updated_at;
+            game_state.apply_fetched_response(&timer, other_game.clone());
+            assert_eq!(
+                game_state.game_id().get_untracked(),
+                Some(other_game.game_id)
+            );
+        });
     }
 
     #[test]
@@ -709,65 +760,6 @@ mod tests {
 
         for (user_id, white_id, black_id, expected) in cases {
             assert_eq!(color_for_user(user_id, white_id, black_id), expected);
-        }
-    }
-
-    fn game_response() -> GameResponse {
-        let player = |username: &str| UserResponse {
-            username: username.to_string(),
-            uid: Uuid::new_v4(),
-            patreon: false,
-            bot: false,
-            chat_muted: false,
-            admin: false,
-            deleted: false,
-            ratings: HashMap::new(),
-            takeback: Takeback::Always,
-            lang: None,
-        };
-        let now = Utc::now();
-        GameResponse {
-            uuid: Uuid::new_v4(),
-            game_id: GameId("response-game".to_string()),
-            tournament: None,
-            current_player_id: Uuid::new_v4(),
-            turn: 0,
-            finished: false,
-            game_status: GameStatus::InProgress,
-            game_type: GameType::Base,
-            tournament_queen_rule: false,
-            white_player: player("white"),
-            black_player: player("black"),
-            moves: HashMap::new(),
-            spawns: Vec::new(),
-            rated: false,
-            reserve_black: HashMap::new(),
-            reserve_white: HashMap::new(),
-            history: Vec::new(),
-            game_control_history: Vec::new(),
-            white_rating: None,
-            black_rating: None,
-            white_rating_change: None,
-            black_rating_change: None,
-            time_mode: TimeMode::Untimed,
-            time_base: None,
-            time_increment: None,
-            speed: GameSpeed::Untimed,
-            black_time_left: None,
-            white_time_left: None,
-            white_berserked: false,
-            black_berserked: false,
-            last_interaction: None,
-            finished_at: None,
-            arena_move_due_at: None,
-            created_at: now,
-            updated_at: now,
-            hashes: Vec::new(),
-            conclusion: Conclusion::Unknown,
-            repetitions: Vec::new(),
-            game_start: GameStart::Immediate,
-            move_times: Vec::new(),
-            tournament_game_result: TournamentGameResult::Unknown,
         }
     }
 
@@ -819,9 +811,14 @@ mod tests {
                     response.black_time_left = Some(Duration::from_secs(60));
                     response.last_interaction = Some(Utc::now());
 
-                    let time_left = response.time_left().expect("read live opening clock");
-                    assert!(time_left > Duration::ZERO);
-                    assert!(time_left <= Duration::from_secs(60));
+                    let deadline = response
+                        .clock_deadline()
+                        .expect("read live opening clock")
+                        .expect("opening clock is running");
+                    assert_eq!(
+                        deadline,
+                        response.last_interaction.unwrap() + Duration::from_secs(60)
+                    );
 
                     timer.update_from(&response);
                     timer.signal.with_untracked(|timer| {

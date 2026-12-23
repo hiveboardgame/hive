@@ -227,10 +227,10 @@ impl WsHub {
             return Ok(Vec::new());
         };
 
-        // `get_games_with_notifications` filters finished=false server-side;
+        // `get_urgent_games` filters finished=false server-side;
         // `from_games_batch` coalesces user/tournament lookups into ~2 queries
         // total rather than 3 per game.
-        let urgent = user.get_games_with_notifications(conn).await;
+        let urgent = user.get_urgent_games(conn).await;
         self.ensure_socket_connected(user_id, socket)?;
         let urgent = match urgent {
             Ok(urgent) => urgent,

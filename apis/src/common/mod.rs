@@ -128,7 +128,7 @@ pub use project_links::{
     WORLD_HIVE_DISCORD_URL,
 };
 pub use rating_change_info::RatingChangeInfo;
-pub(crate) use route_path::{analysis_url, tournament_path_matches, with_query};
+pub(crate) use route_path::{analysis_url, game_path_matches, tournament_path_matches, with_query};
 pub use schedule_action::{parse_schedule_slot_fragment, schedule_slot_fragment, ScheduleAction};
 pub use server_result::{
     ChallengeUpdate,

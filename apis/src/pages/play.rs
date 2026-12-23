@@ -273,7 +273,7 @@ pub fn Play() -> impl IntoView {
                     return;
                 }
                 batch(|| {
-                    game_state.apply_authoritative_response(&timer, &game);
+                    game_state.apply_fetched_response(&timer, game);
                     let url_number = move_number.get_untracked();
                     let state_turn = game_state.state().with_untracked(|state| state.turn);
                     if let Some(url_number) =

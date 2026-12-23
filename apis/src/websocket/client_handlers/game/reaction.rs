@@ -1,5 +1,5 @@
 use crate::{
-    common::{GameActionResponse, TournamentPairingLabel},
+    common::{game_path_matches, GameActionResponse, TournamentPairingLabel},
     providers::{
         chat::Chat,
         games::GamesSignal,
@@ -22,6 +22,8 @@ use leptos::prelude::*;
 use leptos_router::hooks::{use_location, use_navigate};
 #[cfg(not(feature = "ssr"))]
 use shared_types::tournament::Format;
+#[cfg(any(not(feature = "ssr"), test))]
+use shared_types::GameId;
 use shared_types::GameStart;
 #[cfg(not(feature = "ssr"))]
 use shared_types::TimeMode;
@@ -46,9 +48,7 @@ pub fn handle_control(game_control: GameControl, gar: GameActionResponse) {
 
             let location = use_location();
             let current_path = location.pathname.get_untracked();
-            let game_path = format!("/game/{}", gar.game.game_id);
-
-            if current_path.starts_with(&game_path) {
+            if game_path_matches(&current_path, &gar.game.game_id) {
                 let navigate = use_navigate();
                 navigate("/", Default::default());
             }
@@ -59,13 +59,13 @@ pub fn handle_control(game_control: GameControl, gar: GameActionResponse) {
         GameControl::Resign(_) => {
             games.own_games_remove(&gar.game.game_id);
         }
-        GameControl::TakebackAccept(_) => {
+        GameControl::DrawOffer(_)
+        | GameControl::DrawReject(_)
+        | GameControl::TakebackAccept(_)
+        | GameControl::TakebackReject(_)
+        | GameControl::TakebackRequest(_) => {
             games.own_games_add((*gar.game).clone());
         }
-        GameControl::DrawOffer(_) | GameControl::TakebackRequest(_) => {
-            games.own_games_add((*gar.game).clone());
-        }
-        GameControl::DrawReject(_) | GameControl::TakebackReject(_) => {}
     }
     if gar.game.finished && !aborted {
         let chat = expect_context::<Chat>();
@@ -141,7 +141,7 @@ pub fn navigate_to_actionable_game(game: &GameResponse, ready_started: bool) {
         let Some(owner) = Owner::current().map(|owner| owner.downgrade()) else {
             return;
         };
-        let game_path = format!("/game/{}", game.game_id);
+        let game_id = game.game_id.clone();
         let arena_path = game.tournament.as_ref().and_then(|tournament| {
             (tournament.format == Format::Arena)
                 .then(|| format!("/tournament/{}", tournament.tournament_id.0))
@@ -174,14 +174,14 @@ pub fn navigate_to_actionable_game(game: &GameResponse, ready_started: bool) {
                         document.visibility_state() == VisibilityState::Visible,
                         document.has_focus().unwrap_or(false),
                         &pathname,
-                        &game_path,
+                        &game_id,
                         arena_path.as_deref(),
                         background_challenge,
                     )
                 {
                     return;
                 }
-                navigate(&game_path, Default::default());
+                navigate(&format!("/game/{game_id}"), Default::default());
             });
         });
     }
@@ -194,12 +194,12 @@ fn actionable_game_should_navigate(
     visible: bool,
     focused: bool,
     pathname: &str,
-    game_path: &str,
+    game_id: &GameId,
     arena_path: Option<&str>,
     background_challenge: bool,
 ) -> bool {
     !pathname.starts_with("/analysis")
-        && pathname != game_path
+        && !game_path_matches(pathname, game_id)
         && (background_challenge
             || (visible && focused)
             || arena_path.is_some_and(|arena_path| pathname == arena_path))
@@ -211,6 +211,7 @@ mod tests {
 
     #[test]
     fn arena_assignment_navigation_is_scoped_to_the_matching_arena_in_background() {
+        let game_id = GameId("assigned".into());
         let game_path = "/game/assigned";
         let arena_path = "/tournament/arena-one";
 
@@ -218,7 +219,7 @@ mod tests {
             true,
             true,
             "/tournaments",
-            game_path,
+            &game_id,
             None,
             false,
         ));
@@ -226,7 +227,7 @@ mod tests {
             false,
             false,
             "/tournaments",
-            game_path,
+            &game_id,
             Some(arena_path),
             false,
         ));
@@ -234,7 +235,7 @@ mod tests {
             false,
             false,
             "/tournament/another-arena",
-            game_path,
+            &game_id,
             Some(arena_path),
             false,
         ));
@@ -242,7 +243,7 @@ mod tests {
             false,
             false,
             arena_path,
-            game_path,
+            &game_id,
             Some(arena_path),
             false,
         ));
@@ -250,7 +251,7 @@ mod tests {
             true,
             true,
             "/analysis/position",
-            game_path,
+            &game_id,
             Some(arena_path),
             false,
         ));
@@ -258,7 +259,7 @@ mod tests {
             true,
             true,
             game_path,
-            game_path,
+            &game_id,
             Some(arena_path),
             false,
         ));
@@ -270,7 +271,7 @@ mod tests {
             false,
             false,
             "/",
-            "/game/new",
+            &GameId("new".into()),
             None,
             true
         ));
@@ -278,7 +279,7 @@ mod tests {
             false,
             false,
             "/analysis/position",
-            "/game/new",
+            &GameId("new".into()),
             None,
             true
         ));
@@ -286,7 +287,15 @@ mod tests {
             false,
             false,
             "/game/new",
-            "/game/new",
+            &GameId("new".into()),
+            None,
+            true
+        ));
+        assert!(!actionable_game_should_navigate(
+            false,
+            false,
+            "/game/new/",
+            &GameId("new".into()),
             None,
             true
         ));

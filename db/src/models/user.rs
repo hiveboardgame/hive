@@ -16,7 +16,15 @@ use crate::{
     },
     schema::{
         challenges,
-        games::{self, current_player_id, finished, game_status},
+        games::{
+            self,
+            black_id,
+            current_player_id,
+            finished,
+            game_control_history,
+            game_status,
+            white_id,
+        },
         ratings::{self, rating},
         tournaments,
         tournaments_invitations,
@@ -51,10 +59,12 @@ use diesel::{
     dsl::{exists, sql},
     query_dsl::BelongingToDsl,
     select,
+    sql_types::Bool,
     BoolExpressionMethods,
     ExpressionMethods,
     Identifiable,
     Insertable,
+    IntoSql,
     OptionalExtension,
     QueryDsl,
     Queryable,
@@ -63,7 +73,7 @@ use diesel::{
     TextExpressionMethods,
 };
 use diesel_async::RunQueryDsl;
-use hive_lib::{GameControl, GameResult, GameStatus};
+use hive_lib::{Color, GameControl, GameResult, GameStatus};
 use lazy_static::lazy_static;
 use regex::Regex;
 use shared_types::{
@@ -83,6 +93,12 @@ use std::collections::HashSet;
 use uuid::Uuid;
 
 const USERNAME_SEARCH_LIMIT: i64 = 25;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Awaiting {
+    Move,
+    MoveOrAnswer,
+}
 
 fn escape_like_pattern(pattern: &str) -> String {
     pattern
@@ -1009,11 +1025,43 @@ impl User {
         &self,
         conn: &mut DbConn<'_>,
     ) -> Result<Vec<Game>, DbError> {
+        self.games_awaiting(Awaiting::Move, conn).await
+    }
+
+    // Bots play every game they are sent here, so they only get games they can move in.
+    pub async fn get_urgent_games(&self, conn: &mut DbConn<'_>) -> Result<Vec<Game>, DbError> {
+        let awaiting = if self.bot {
+            Awaiting::Move
+        } else {
+            Awaiting::MoveOrAnswer
+        };
+        self.games_awaiting(awaiting, conn).await
+    }
+
+    async fn games_awaiting(
+        &self,
+        awaiting: Awaiting,
+        conn: &mut DbConn<'_>,
+    ) -> Result<Vec<Game>, DbError> {
         let now = Utc::now();
+        let include_offers = awaiting == Awaiting::MoveOrAnswer;
+        let offered_by = |color: Color| {
+            game_control_history
+                .like(format!("%{};", GameControl::DrawOffer(color)))
+                .or(game_control_history.like(format!("%{};", GameControl::TakebackRequest(color))))
+        };
+        let offered_by_opponent = white_id
+            .eq(self.id)
+            .and(offered_by(Color::Black))
+            .or(black_id.eq(self.id).and(offered_by(Color::White)));
         Ok(GameUser::belonging_to(self)
             .inner_join(games::table)
             .select(Game::as_select())
-            .filter(current_player_id.eq(self.id))
+            .filter(
+                current_player_id
+                    .eq(self.id)
+                    .or(include_offers.into_sql::<Bool>().and(offered_by_opponent)),
+            )
             .filter(finished.eq(false))
             .filter(
                 game_status

@@ -1,31 +1,22 @@
 use crate::{hooks::tap_feedback::use_tap_feedback, providers::games::GamesSignal};
-use leptos::prelude::*;
+use leptos::{ev::MouseEvent, prelude::*};
 use leptos_icons::Icon;
-use leptos_router::hooks::use_params_map;
 use shared_types::{GameId, TimeMode};
 
 #[component]
-pub fn NextGameButton(time_mode: TimeMode, mut games: GamesSignal) -> impl IntoView {
+pub fn NextGameButton(
+    time_mode: TimeMode,
+    games: GamesSignal,
+    current_game_id: Signal<Option<GameId>>,
+) -> impl IntoView {
     let time_mode = StoredValue::new(time_mode);
-    let params = use_params_map();
-    let current_game_id = move || {
-        params
-            .get()
-            .get("nanoid")
-            .map(|s| GameId(s.to_owned()))
-            .unwrap_or_default()
-    };
-    let next_games = move || {
+    let waiting_games = Memo::new(move |_| {
         let game_id = current_game_id();
-        games.own.with(|own| {
-            let games_list = match time_mode.get_value() {
-                TimeMode::Untimed => &own.next_untimed,
-                TimeMode::RealTime => &own.next_realtime,
-                TimeMode::Correspondence => &own.next_correspondence,
-            };
-            games_list.iter().filter(|gp| gp.game_id != game_id).count()
-        })
-    };
+        games
+            .own
+            .with(|own| own.waiting_games(time_mode.get_value(), game_id.as_ref()))
+    });
+    let next_games = move || waiting_games.with(|(count, _)| *count);
     let icon = move || match time_mode.get_value() {
         TimeMode::Untimed => icondata_bi::BiInfiniteRegular,
         TimeMode::RealTime => icondata_bi::BiStopwatchRegular,
@@ -35,23 +26,18 @@ pub fn NextGameButton(time_mode: TimeMode, mut games: GamesSignal) -> impl IntoV
         0 => "hidden",
         _ => "ui-next-game-button no-link-style",
     };
-    let next_game_id = move || {
-        games.own.with(|own| {
-            let games_list = match time_mode.get_value() {
-                TimeMode::Untimed => &own.next_untimed,
-                TimeMode::RealTime => &own.next_realtime,
-                TimeMode::Correspondence => &own.next_correspondence,
-            };
-            games_list.peek().map(|gp| gp.game_id.clone())
-        })
+    let href_game_id = move || {
+        waiting_games.with(|(_, next)| next.as_ref().map(|game_id| format!("/game/{game_id}")))
     };
 
-    let href_game_id = move || next_game_id().map(|id| format!("/game/{id}"));
-
-    let onclick = move |_| {
-        let game_id = current_game_id();
-        if !game_id.0.is_empty() {
-            games.visit(time_mode.get_value(), game_id);
+    let onclick = move |event: MouseEvent| {
+        let opens_elsewhere =
+            event.ctrl_key() || event.meta_key() || event.shift_key() || event.alt_key();
+        if opens_elsewhere {
+            return;
+        }
+        if let Some(game_id) = current_game_id() {
+            games.visit(&game_id);
         }
     };
     let mark_pressed = use_tap_feedback(".ui-next-game-button");

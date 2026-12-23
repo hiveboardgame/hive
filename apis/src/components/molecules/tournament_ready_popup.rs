@@ -1,10 +1,10 @@
 use crate::{
-    common::with_class,
+    common::{game_path_matches, with_class},
     i18n::*,
     providers::{ApiRequestsProvider, AuthContext},
 };
 use leptos::prelude::*;
-use leptos_router::hooks::{use_navigate, use_params_map};
+use leptos_router::hooks::{use_location, use_navigate};
 use leptos_use::{
     use_interval_fn_with_options,
     use_timeout_fn,
@@ -22,7 +22,7 @@ pub fn TournamentReadyPopup(
     let i18n = use_i18n();
     let api = expect_context::<ApiRequestsProvider>().0;
     let auth_context = expect_context::<AuthContext>();
-    let params = use_params_map();
+    let pathname = use_location().pathname;
     let countdown = RwSignal::new(30);
     let closed_popups = RwSignal::new(HashSet::<(GameId, Uuid)>::new());
 
@@ -83,17 +83,16 @@ pub fn TournamentReadyPopup(
         })
     });
 
-    let current_game_id = Signal::derive(move || params.get().get("nanoid").unwrap_or_default());
-
     let is_on_game_page = Signal::derive(move || {
         current_popup_candidate.with(|opt| {
             opt.as_ref()
-                .map(|(game_id, _, _)| current_game_id.get() == game_id.0)
+                .map(|(game_id, _, _)| game_path_matches(&pathname.get(), game_id))
                 .unwrap_or(false)
         })
     });
 
     let accept_game = move |_| {
+        let already_on_board = is_on_game_page.get_untracked();
         if let Some(game_id) = current_popup_candidate
             .with(|opt| {
                 opt.as_ref().map(|(game_id, opponent_id, _)| {
@@ -104,7 +103,7 @@ pub fn TournamentReadyPopup(
                     game_id.clone()
                 })
             })
-            .filter(|_| !is_on_game_page.get_untracked())
+            .filter(|_| !already_on_board)
         {
             let navigate = use_navigate();
             navigate(&format!("/game/{}", game_id.0), Default::default());

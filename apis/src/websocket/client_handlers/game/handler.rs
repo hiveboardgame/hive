@@ -1,6 +1,6 @@
 use super::reaction::{handle_control, handle_new_game, navigate_to_actionable_game};
 use crate::{
-    common::{ClientRequest, GameActionResponse, GameReaction, GameUpdate},
+    common::{game_path_matches, ClientRequest, GameActionResponse, GameReaction, GameUpdate},
     providers::{
         chat::Chat,
         games::GamesSignal,
@@ -204,7 +204,7 @@ fn send_seen_ack_if_focused(game_id: &GameId) {
         .with_untracked(|s| s.focused);
     let on_this_game = web_sys::window()
         .and_then(|w| w.location().pathname().ok())
-        .is_some_and(|p| p == format!("/game/{}", game_id.0));
+        .is_some_and(|pathname| game_path_matches(&pathname, game_id));
     if focused && on_this_game {
         expect_context::<WebsocketContext>().send(&ClientRequest::NotificationSeen {
             game_id: game_id.clone(),

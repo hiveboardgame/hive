@@ -18,6 +18,7 @@ pub fn WebPushNudge(install_nudge_active: RwSignal<bool>) -> impl IntoView {
     let hide_during_game = Signal::derive(move || {
         pathname.with(|pathname| {
             let Some(game_id) = pathname
+                .trim_end_matches('/')
                 .strip_prefix("/game/")
                 .filter(|id| !id.is_empty() && !id.contains('/'))
             else {
