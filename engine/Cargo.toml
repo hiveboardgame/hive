@@ -11,7 +11,7 @@ name = "hive_lib"
 path = "src/lib.rs"
 
 [[bin]]
-name = "hive_bin"
+name = "hive-bin"
 path = "src/main.rs"
 required-features = ["cli"]
 
