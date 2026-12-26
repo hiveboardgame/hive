@@ -1,5 +1,5 @@
 use crate::{
-    common::{with_class, GEN42_URL},
+    common::{game_path_matches, with_class, GEN42_URL},
     components::{
         atoms::{login_button::LoginButton, next_game_button::NextGameButton},
         molecules::chat_and_controls::ChatAndControls,
@@ -35,8 +35,8 @@ pub fn Header(update_available: Signal<bool>) -> impl IntoView {
     let location = use_location();
     let params = use_params_map();
     let current_game_id = Signal::derive(move || {
-        let nanoid = params.get().get("nanoid")?.to_string();
-        (location.pathname.get() == format!("/game/{nanoid}")).then_some(GameId(nanoid))
+        let game_id = GameId(params.get().get("nanoid")?);
+        game_path_matches(&location.pathname.get(), &game_id).then_some(game_id)
     });
     view! {
         <header class=with_class(
@@ -92,9 +92,9 @@ fn Controls(
             let games = expect_context::<GamesSignal>();
             Either::Left(view! {
                 <div class="flex items-center h-full xl:absolute xl:top-0 xl:left-1/2 xl:-translate-x-1/2">
-                    <NextGameButton time_mode=TimeMode::RealTime games />
-                    <NextGameButton time_mode=TimeMode::Correspondence games />
-                    <NextGameButton time_mode=TimeMode::Untimed games />
+                    <NextGameButton time_mode=TimeMode::RealTime games current_game_id />
+                    <NextGameButton time_mode=TimeMode::Correspondence games current_game_id />
+                    <NextGameButton time_mode=TimeMode::Untimed games current_game_id />
                 </div>
                 <div class="flex relative z-10 items-center h-full">
                     <ChatAndControls current_game_id />

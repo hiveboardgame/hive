@@ -1,5 +1,5 @@
 use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
-use shared_types::TournamentId;
+use shared_types::{GameId, TournamentId};
 use url::form_urlencoded::Serializer;
 
 const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
@@ -14,6 +14,10 @@ pub(crate) fn with_query(path: String, query: &str) -> String {
     } else {
         format!("{path}?{query}")
     }
+}
+
+pub(crate) fn game_path_matches(pathname: &str, game_id: &GameId) -> bool {
+    pathname.trim_end_matches('/') == format!("/game/{game_id}")
 }
 
 pub(crate) fn tournament_path_matches(pathname: &str, tournament_id: &TournamentId) -> bool {
@@ -42,8 +46,9 @@ pub(crate) fn analysis_url(game_id: Option<&str>, move_query: Option<&str>) -> S
 
 #[cfg(test)]
 mod tests {
-    use super::analysis_url;
+    use super::{analysis_url, game_path_matches};
     use percent_encoding::percent_decode_str;
+    use shared_types::GameId;
     use url::Url;
 
     #[test]
@@ -82,5 +87,15 @@ mod tests {
             [("move".into(), value.into())]
         );
         assert_eq!(url.fragment(), None);
+    }
+
+    #[test]
+    fn only_the_board_counts_as_the_game_path() {
+        let game_id = GameId("abc".into());
+        assert!(game_path_matches("/game/abc", &game_id));
+        assert!(game_path_matches("/game/abc/", &game_id));
+        assert!(!game_path_matches("/game/abcd", &game_id));
+        assert!(!game_path_matches("/message/game/abc/players", &game_id));
+        assert!(!game_path_matches("/analysis/abc", &game_id));
     }
 }

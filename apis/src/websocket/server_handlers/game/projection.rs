@@ -573,7 +573,7 @@ async fn append_urgent_game(
     output: &mut HandlerOutput,
     conn: &mut DbConn<'_>,
 ) {
-    // Match the authoritative urgent snapshot without loading unrelated games.
+    // Match `get_games_with_notifications` without loading unrelated games.
     if game.finished
         || game.current_player_id != recipient_id
         || (game.game_status == GameStatus::NotStarted.to_string()

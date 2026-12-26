@@ -163,36 +163,29 @@ impl GameResponse {
         .expect("Partial state to be valid, as the full game was")
     }
 
-    pub fn time_left(&self) -> Result<Duration> {
-        let clock_is_held = self.game_status == GameStatus::NotStarted
-            || (self.game_start == GameStart::Arena && self.turn < 2);
-        if clock_is_held {
-            return Ok(Duration::from_nanos(u64::MAX));
+    pub fn clock_is_held(&self) -> bool {
+        self.game_status == GameStatus::NotStarted
+            || (self.game_start == GameStart::Arena && self.turn < 2)
+    }
+
+    pub fn clock_deadline(&self) -> Result<Option<DateTime<Utc>>> {
+        if self.clock_is_held() || self.time_mode == TimeMode::Untimed {
+            return Ok(None);
         }
-        if self.time_mode == TimeMode::Untimed {
-            return Ok(self
-                .updated_at
-                .signed_duration_since(DateTime::<Utc>::MIN_UTC)
-                .to_std()?);
-        }
-        if let Some(interaction) = self.last_interaction {
-            let left = if self.turn.is_multiple_of(2) {
-                ChronoDuration::from_std(self.white_time_left.context("white_time_left not some")?)
-            } else {
-                ChronoDuration::from_std(self.black_time_left.context("black_time_left not some")?)
-            }
-            .context("Could not convert to chrono::TimeDelta")?;
-            let future = interaction
-                .checked_add_signed(left)
-                .context("Time overflowed")?;
-            let now = Utc::now();
-            if now > future {
-                return Ok(Duration::from_nanos(0));
-            } else {
-                return Ok(future.signed_duration_since(now).to_std()?);
-            }
-        }
-        Ok(Duration::from_nanos(u64::MAX))
+        let Some(interaction) = self.last_interaction else {
+            return Ok(None);
+        };
+        let left = if self.turn.is_multiple_of(2) {
+            self.white_time_left.context("white_time_left not some")?
+        } else {
+            self.black_time_left.context("black_time_left not some")?
+        };
+        let left =
+            ChronoDuration::from_std(left).context("Could not convert to chrono::TimeDelta")?;
+        interaction
+            .checked_add_signed(left)
+            .context("Time overflowed")
+            .map(Some)
     }
 }
 
