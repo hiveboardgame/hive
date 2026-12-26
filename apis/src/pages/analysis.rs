@@ -1,3 +1,4 @@
+use super::route_views::{deferred_route, render_game, GamePage};
 use crate::{
     common::{localized_error_message, CurrentConfirm, MoveConfirm},
     components::{
@@ -18,6 +19,7 @@ use crate::{
     functions::games::get::get_game_from_nanoid,
     hiveground::{analysis_hiveground_interaction, selected_history_board},
     hooks::history_nav::use_analysis_history_keyboard_navigation,
+    hydration::hydration_ready,
     i18n::{t, t_string, use_i18n},
     providers::{
         analysis::{AnalysisContext, AnalysisStore, LoadError},
@@ -96,8 +98,47 @@ impl AnalysisLoadState {
     }
 }
 
+type AnalysisGame = Option<(GameId, Result<GameResponse, ServerFnError>)>;
+
+#[derive(Clone, Copy)]
+pub(crate) struct AnalysisRoute {
+    game_id: Memo<Option<GameId>>,
+    game_resource: Resource<AnalysisGame>,
+}
+
+impl AnalysisRoute {
+    fn new() -> Self {
+        let params = use_params_map();
+        let game_id = Memo::new(move |_| params().get("nanoid").map(GameId));
+        let game_resource = Resource::new(game_id, |game_id| async move {
+            let game_id = game_id?;
+            let result = get_game_from_nanoid(game_id.clone()).await;
+            Some((game_id, result))
+        });
+        Self {
+            game_id,
+            game_resource,
+        }
+    }
+
+    pub(super) fn render(self) -> AnyView {
+        view! { <Analysis route=self /> }.into_any()
+    }
+}
+
+deferred_route!(
+    pub(crate) analysis_view for AnalysisRoute,
+    render_game,
+    super::route_views::__preload_render_game,
+    GamePage::Analysis
+);
+
 #[component]
-pub fn Analysis() -> impl IntoView {
+fn Analysis(route: AnalysisRoute) -> impl IntoView {
+    let AnalysisRoute {
+        game_id,
+        game_resource,
+    } = route;
     let i18n = use_i18n();
     // Play can reset the app's store while this page is still unmounting. Keep
     // analysis state local so that reset cannot queue work on its departing board.
@@ -110,9 +151,7 @@ pub fn Analysis() -> impl IntoView {
         format!("background-color: {bg}")
     });
     let history_board = selected_history_board(game_state);
-    let params = use_params_map();
     let queries = use_query_map();
-    let game_id = Memo::new(move |_| params().get("nanoid").map(|s| GameId(s.to_owned())));
     let requested_ply = Memo::new(move |_| {
         queries
             .get()
@@ -258,15 +297,6 @@ pub fn Analysis() -> impl IntoView {
         }
     };
 
-    let game_resource = Resource::new(game_id, move |game_id| async move {
-        match game_id {
-            Some(game_id) => {
-                let requested_game_id = game_id.clone();
-                Some((requested_game_id, get_game_from_nanoid(game_id).await))
-            }
-            None => None,
-        }
-    });
     let requested_source = Memo::new(move |_| {
         if let Some(game_id) = game_id.get() {
             AnalysisSource::Game(game_id)
@@ -367,10 +397,13 @@ pub fn Analysis() -> impl IntoView {
         load_state.set(AnalysisLoadState::Loading(source));
         game_resource.refetch();
     };
+    let hydrated = hydration_ready();
     let install_source = move || {
+        let ready = hydrated.get();
         let source = requested_source.get();
         Suspend::new(async move {
-            if load_state.with_untracked(|state| state.is_ready(&source)) {
+            // Route data can arrive before the initial loading view is hydrated.
+            if !ready || load_state.with_untracked(|state| state.is_ready(&source)) {
                 return;
             }
             if !load_state.with_untracked(

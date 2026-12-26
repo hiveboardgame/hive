@@ -1,15 +1,11 @@
 use crate::{
     common::{GEN42_URL, WORLD_HIVE_DISCORD_URL},
-    components::{
-        layouts::{page_header::PageHeader, page_shell::PageShell},
-        molecules::panel::Panel,
-    },
+    components::{layouts::page_header::PageHeader, molecules::panel::Panel},
     i18n::*,
 };
 use leptos::prelude::*;
 
-#[component]
-pub fn Resources() -> impl IntoView {
+pub(super) fn resources_content() -> impl IntoView {
     let i18n = use_i18n();
     let list_class = "space-y-2 text-sm leading-6 text-gray-700 dark:text-gray-300";
     //Helpers for links
@@ -18,7 +14,7 @@ pub fn Resources() -> impl IntoView {
     let class = "ui-text-link";
 
     view! {
-        <PageShell>
+        <>
             <PageHeader title=move || { t_string!(i18n, resources.title) } />
             <div class="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
                 <Panel title=move || { t_string!(i18n, resources.hive_news.title) }>
@@ -219,6 +215,6 @@ pub fn Resources() -> impl IntoView {
                     </ul>
                 </Panel>
             </div>
-        </PageShell>
+        </>
     }
 }

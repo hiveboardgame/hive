@@ -22,6 +22,7 @@ use crate::{
         organisms::tournament_closeout::TournamentCloseout,
     },
     hooks::arena_clock::use_ticking_now,
+    hydration::hydration_ready,
     i18n::*,
     providers::{
         schedules::ScheduleMap,
@@ -823,8 +824,7 @@ fn DeadlineEditorBody(
     let input_error = RwSignal::new(false);
     let min = Local::now() + Duration::minutes(5);
     let max = min + Duration::weeks(52);
-    let local_time_ready = RwSignal::new(false);
-    Effect::new(move |_| local_time_ready.set(true));
+    let local_time_ready = hydration_ready();
     let local_time_label = Memo::new(move |_| {
         if local_time_ready.get() {
             t_string!(

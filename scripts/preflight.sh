@@ -30,6 +30,14 @@ echo "== tools"
 for tool in git curl ss flock psql pg_dump cargo cargo-leptos tmux; do
     check "$tool installed" command -v "$tool"
 done
+if [ -r .cargo/cargo-leptos-version ]; then
+    EXPECTED_LEPTOS=$(<.cargo/cargo-leptos-version)
+    INSTALLED_LEPTOS=$(cargo leptos --version 2>/dev/null)
+    [ "$INSTALLED_LEPTOS" = "cargo-leptos $EXPECTED_LEPTOS" ] && pass "cargo-leptos is the pinned $EXPECTED_LEPTOS" \
+        || fail "cargo-leptos is '${INSTALLED_LEPTOS:-missing}', releases need $EXPECTED_LEPTOS (cargo install --locked --version $EXPECTED_LEPTOS cargo-leptos)"
+else
+    warn "no .cargo/cargo-leptos-version in $PROJECT_ROOT yet; pull the release being deployed to check the pinned cargo-leptos"
+fi
 
 echo "== database access (service=$PG_SERVICE)"
 if [ "$(psql "service=$PG_SERVICE" -XAtqc 'select 1' 2>&1)" = 1 ]; then
@@ -83,7 +91,11 @@ SITE=/etc/nginx/sites-available/default
 grep -q 'include /etc/nginx/hive-upstream.conf' "$SITE" && pass "site includes the upstream file" || warn "site has no hive_active upstream yet (cutover step 3)"
 grep -q 'listen 127.0.0.1:3999' "$SITE" && pass "site listens on 127.0.0.1:3999" || warn "site has no 3999 listener yet (cutover step 3)"
 grep -q 'try_files /blue/site' "$SITE" && pass "site serves /pkg/ from both slots" || warn "site has no /pkg/ block yet (cutover step 3)"
-grep -q '@app' "$SITE" && pass "/pkg/ falls back to the app" || warn "site has no @app fallback for /pkg/ yet (cutover step 3)"
+grep -q '@pkg_on_disk' "$SITE" && pass "/pkg/ has a disk fallback for older bundles" || warn "site has no @pkg_on_disk fallback for /pkg/ yet (cutover step 3)"
+if grep -q 'location /pkg/' "$SITE"; then
+    sed -n '/location \/pkg\//,/^    }/p' "$SITE" | grep -q 'proxy_pass' && pass "/pkg/ is proxied to the app" \
+        || fail "/pkg/ is served from disk, so smoke.sh cannot get Brotli: install scripts/nginx/sites-enabled-default.example before deploying this build"
+fi
 check "mime.types knows application/wasm" grep -q 'application/wasm' /etc/nginx/mime.types
 /usr/sbin/nginx -V 2>&1 | grep -q http_gzip_static_module && pass "nginx has gzip_static" || fail "nginx lacks gzip_static"
 for dir in /home/drone "$PROJECT_ROOT"; do

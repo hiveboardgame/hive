@@ -27,6 +27,7 @@
     "decline": "Ablehnen",
     "reject": "Ablehnen",
     "refresh": "Neu laden",
+    "route_load_failed": "Hive konnte diese Seite nicht laden.",
     "apply": "Anwenden",
     "clear": "Leeren",
     "any": "Beliebig",

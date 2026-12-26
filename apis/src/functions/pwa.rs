@@ -2,15 +2,22 @@ use crate::{
     common::{parse_locale, request_locale},
     i18n::*,
 };
-use std::{fs, path::PathBuf, sync::LazyLock};
+use std::{
+    collections::HashMap,
+    fs,
+    path::{Path, PathBuf},
+    sync::LazyLock,
+};
 
 use actix_web::{get, http::header, web, HttpResponse, Responder};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use leptos::prelude::LeptosOptions;
 use sha2::{Digest, Sha256};
 
 const SERVICE_WORKER_TEMPLATE: &str = include_str!("sw-template.js");
 const CACHE_NAME_PLACEHOLDER: &str = "__HIVE_CACHE_NAME__";
-const ASSETS_PLACEHOLDER: &str = "__HIVE_ASSETS__";
+const PACKAGE_PRECACHE_PLACEHOLDER: &str = "__HIVE_PACKAGE_PRECACHE__";
+const GAMEPLAY_WASM_PLACEHOLDER: &str = "__HIVE_GAMEPLAY_WASM__";
 const CACHE_FIRST_PLACEHOLDER: &str = "__HIVE_CACHE_FIRST__";
 
 #[get("/assets/site.webmanifest")]
@@ -71,14 +78,25 @@ pub struct PwaDocumentAssets {
 }
 
 impl PwaManifest {
-    pub fn from_site_root(site_root: &str, hash_files: bool) -> Self {
-        let asset_entries = collect_assets(site_root);
+    pub fn from_options(options: &LeptosOptions) -> Self {
+        let asset_entries = collect_assets(&options.site_root);
         let cache_version = cache_version(&asset_entries);
         let assets = asset_entries
             .into_iter()
             .map(|(asset, _)| asset)
             .collect::<Vec<_>>();
-        let worker_script = render_worker_script(&cache_version, &assets, hash_files);
+        let gameplay_wasm = if options.hash_files {
+            read_split_manifest(options)
+                .and_then(|manifest| gameplay_wasm(&manifest, &assets))
+                .unwrap_or_else(|| {
+                    log::warn!("No gameplay WASM found in the split manifest; the service worker will not prefetch it");
+                    Vec::new()
+                })
+        } else {
+            Vec::new()
+        };
+        let worker_script =
+            render_worker_script(&cache_version, &assets, &gameplay_wasm, options.hash_files);
 
         Self {
             cache_version,
@@ -112,17 +130,62 @@ impl PwaDocumentAssets {
     }
 }
 
-fn render_worker_script(cache_version: &str, assets: &[String], cache_first: bool) -> String {
+fn read_split_manifest(options: &LeptosOptions) -> Option<String> {
+    let hash_path = std::env::current_exe()
+        .ok()?
+        .with_file_name(options.hash_file.as_ref());
+    let hashes = fs::read_to_string(hash_path).ok()?;
+    let hash = hashes
+        .lines()
+        .find_map(|line| line.strip_prefix("manifest:"))?
+        .trim();
+    let manifest = Path::new(options.site_root.as_ref())
+        .join(options.site_pkg_dir.as_ref())
+        .join(format!("__wasm_split_manifest.{hash}.json"));
+    fs::read_to_string(manifest).ok()
+}
+
+fn gameplay_wasm(manifest: &str, assets: &[String]) -> Option<Vec<String>> {
+    let splits: HashMap<String, Vec<String>> = serde_json::from_str(manifest).ok()?;
+    let (_, gameplay) = splits
+        .into_iter()
+        .find(|(route, _)| route.starts_with("render_game_"))?;
+    Some(
+        gameplay
+            .into_iter()
+            .map(|stem| format!("/pkg/{stem}.wasm"))
+            .filter(|url| assets.contains(url))
+            .collect(),
+    )
+}
+
+fn render_worker_script(
+    cache_version: &str,
+    assets: &[String],
+    gameplay_wasm: &[String],
+    cache_first: bool,
+) -> String {
     let cache_name = serde_json::to_string(&format!("hivegame-cache-{cache_version}"))
         .expect("serializes cache name");
-    let assets = serde_json::to_string(assets).expect("serializes cache manifest");
+    let precache: Vec<_> = assets
+        .iter()
+        .filter(|asset| asset.starts_with("/pkg/"))
+        .filter(|asset| {
+            let file = asset.trim_start_matches("/pkg/");
+            !(file.ends_with(".wasm") && (file.starts_with("split_") || file.starts_with("chunk_")))
+        })
+        .collect();
+    let precache = serde_json::to_string(&precache).expect("serializes package precache");
+    let gameplay_wasm = serde_json::to_string(gameplay_wasm).expect("serializes gameplay WASM");
     let worker_script = SERVICE_WORKER_TEMPLATE
         .replace(CACHE_NAME_PLACEHOLDER, &cache_name)
-        .replace(ASSETS_PLACEHOLDER, &assets)
+        .replace(PACKAGE_PRECACHE_PLACEHOLDER, &precache)
+        .replace(GAMEPLAY_WASM_PLACEHOLDER, &gameplay_wasm)
         .replace(CACHE_FIRST_PLACEHOLDER, &cache_first.to_string());
 
     debug_assert!(!worker_script.contains(CACHE_NAME_PLACEHOLDER));
-    debug_assert!(!worker_script.contains(ASSETS_PLACEHOLDER));
+    debug_assert!(!worker_script.contains(PACKAGE_PRECACHE_PLACEHOLDER));
+    debug_assert!(!worker_script.contains(GAMEPLAY_WASM_PLACEHOLDER));
     debug_assert!(!worker_script.contains(CACHE_FIRST_PLACEHOLDER));
 
     worker_script
@@ -210,16 +273,19 @@ fn path_to_uri(site_root: &str, path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use leptos::prelude::LeptosOptions;
     use std::fs;
     use uuid::Uuid;
 
     use super::{
+        gameplay_wasm,
         render_worker_script,
         PwaDocumentAssets,
         PwaManifest,
-        ASSETS_PLACEHOLDER,
         CACHE_FIRST_PLACEHOLDER,
         CACHE_NAME_PLACEHOLDER,
+        GAMEPLAY_WASM_PLACEHOLDER,
+        PACKAGE_PRECACHE_PLACEHOLDER,
     };
 
     #[test]
@@ -242,7 +308,12 @@ mod tests {
         for file in ["tile.svg", "tile.svg.br", "tile.svg.gz"] {
             fs::write(root.join(file), b"fixture").unwrap();
         }
-        let manifest = PwaManifest::from_site_root(root.to_str().unwrap(), true);
+        let options = LeptosOptions::builder()
+            .output_name("HiveGame")
+            .site_root(root.to_str().unwrap())
+            .hash_files(true)
+            .build();
+        let manifest = PwaManifest::from_options(&options);
         fs::remove_dir_all(root).unwrap();
 
         assert_eq!(
@@ -270,35 +341,55 @@ mod tests {
 
     #[test]
     fn render_worker_script_injects_cache_name_and_assets() {
-        let script = render_worker_script(
-            "abc123",
-            &[
-                "/pkg/HiveGame.js".to_string(),
-                "/assets/site.webmanifest".to_string(),
-            ],
-            true,
-        );
+        let assets = [
+            "/pkg/HiveGame.js",
+            "/assets/site.webmanifest",
+            "/pkg/HiveGame.HASH.wasm",
+            "/pkg/__wasm_split.HASH.js",
+            "/pkg/split_render_game_123.HASH.wasm",
+            "/pkg/split_render_content_456.HASH.wasm",
+            "/pkg/chunk_0.HASH.wasm",
+            "/pkg/chunk_1.HASH.wasm",
+        ]
+        .map(str::to_string);
+        let gameplay = gameplay_wasm(
+            r#"{
+                "render_game_123": ["chunk_0.HASH", "split_render_game_123.HASH"],
+                "render_content_456": ["chunk_1.HASH", "split_render_content_456.HASH"]
+            }"#,
+            &assets,
+        )
+        .unwrap();
+        let script = render_worker_script("abc123", &assets, &gameplay, true);
 
         assert!(script.contains(r#"const CACHE_NAME = "hivegame-cache-abc123";"#));
         assert!(script.contains(
-            r#"const ASSETS_TO_CACHE = ["/pkg/HiveGame.js","/assets/site.webmanifest"];"#
+            r#"const PACKAGE_PRECACHE = ["/pkg/HiveGame.js","/pkg/HiveGame.HASH.wasm","/pkg/__wasm_split.HASH.js"];"#
+        ));
+        assert!(script.contains(
+            r#"const GAMEPLAY_WASM = ["/pkg/chunk_0.HASH.wasm","/pkg/split_render_game_123.HASH.wasm"];"#
         ));
         assert!(!script.contains(CACHE_NAME_PLACEHOLDER));
-        assert!(!script.contains(ASSETS_PLACEHOLDER));
+        assert!(!script.contains(PACKAGE_PRECACHE_PLACEHOLDER));
+        assert!(!script.contains(GAMEPLAY_WASM_PLACEHOLDER));
         assert!(!script.contains(CACHE_FIRST_PLACEHOLDER));
     }
 
     #[test]
     fn render_worker_script_json_escapes_cache_name() {
-        let script = render_worker_script("quote\"slash\\", &[], true);
+        let script = render_worker_script("quote\"slash\\", &[], &[], true);
 
         assert!(script.contains(r#"const CACHE_NAME = "hivegame-cache-quote\"slash\\";"#));
-        assert!(script.contains("const ASSETS_TO_CACHE = [];"));
+        assert!(script.contains("const PACKAGE_PRECACHE = [];"));
     }
 
     #[test]
     fn only_hashed_file_names_are_served_cache_first() {
-        assert!(render_worker_script("abc123", &[], true).contains("const CACHE_FIRST = true;"));
-        assert!(render_worker_script("abc123", &[], false).contains("const CACHE_FIRST = false;"));
+        assert!(
+            render_worker_script("abc123", &[], &[], true).contains("const CACHE_FIRST = true;")
+        );
+        assert!(
+            render_worker_script("abc123", &[], &[], false).contains("const CACHE_FIRST = false;")
+        );
     }
 }

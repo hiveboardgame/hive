@@ -4,20 +4,22 @@ use crate::{
         layouts::page_shell::{PageShell, PageShellVariant},
         molecules::page_card::PageCard,
     },
+    hydration::hydration_ready,
     i18n::{t, use_i18n},
 };
 use leptos::{either::EitherOf3, prelude::*};
 use leptos_router::hooks::use_location;
-use url::Url;
 
 #[component]
 pub fn ExternalLink() -> impl IntoView {
     let i18n = use_i18n();
     let location = use_location();
-    let destination = RwSignal::new(None::<Option<Url>>);
     // The server cannot see fragments; read them after hydration to keep SSR consistent.
-    Effect::new(move |_| {
-        destination.set(Some(external_link_destination(&location.hash.get())));
+    let hydrated = hydration_ready();
+    let destination = Memo::new(move |_| {
+        hydrated
+            .get()
+            .then(|| external_link_destination(&location.hash.get()))
     });
 
     view! {

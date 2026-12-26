@@ -23,7 +23,9 @@ services:
       timeout: 10s
       retries: 5
   app:
-    build: ./dev-container/.
+    build:
+      context: .
+      dockerfile: dev-container/Dockerfile
     depends_on:
       - postgres
     working_dir: /app

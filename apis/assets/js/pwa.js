@@ -128,7 +128,26 @@ window.addEventListener('appinstalled', () => {
   window.__hiveInstallPrompt = null;
 });
 
+window.addEventListener('hive-route-load-failed', () => {
+  const dialog = document.getElementById('hive-route-load-error');
+  if (!dialog || dialog.open) return;
+  dialog.querySelector('button').onclick = () => window.location.reload();
+  dialog.showModal();
+});
+
 if ('serviceWorker' in navigator) {
+  const cacheVersion = document.currentScript && new URL(document.currentScript.src).searchParams.get('v');
+  window.addEventListener('hive-hydrated', () => {
+    const prefetchWasm = () => {
+      if (cacheVersion && !navigator.connection?.saveData) {
+        navigator.serviceWorker.controller?.postMessage({ type: 'hive-prefetch-gameplay', cacheVersion });
+      }
+    };
+    // On a first visit the worker may claim the page after hydration.
+    navigator.serviceWorker.addEventListener('controllerchange', prefetchWasm);
+    prefetchWasm();
+  }, { once: true });
+
   window.addEventListener('load', async () => {
     try {
       const registrations = await navigator.serviceWorker.getRegistrations();

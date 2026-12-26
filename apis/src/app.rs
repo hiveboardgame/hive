@@ -2,58 +2,32 @@ use crate::{
     common::login_redirect_url,
     components::{
         layouts::base_layout::BaseLayout,
-        organisms::{
-            direct_challenge_modal::DirectChallengeModal,
-            display_games::DisplayGames,
-            profile_tournaments::ProfileTournaments,
-        },
+        organisms::direct_challenge_modal::DirectChallengeModal,
     },
     i18n::{t_string, use_i18n, I18nContextProvider},
     pages::{
-        account::Account,
-        admin::Admin,
-        admin_push_metrics::AdminPushMetrics,
-        admin_telemetry::AdminTelemetry,
-        analysis::Analysis,
-        challenge_view::ChallengeView,
-        config::Config,
-        donate::Donate,
+        analysis::analysis_view,
         external_link::ExternalLink,
-        faq::Faq,
         forgot_password::ForgotPassword,
-        game_search::GameSearch,
         home::Home,
         login::Login,
-        messages::{
-            MessagesDmThread,
-            MessagesGameThread,
-            MessagesGlobalThread,
-            MessagesIndex,
-            MessagesLayout,
-            MessagesTournamentThread,
-        },
-        notifications::Notifications,
-        play::Play,
-        privacy::Privacy,
-        profile_view::{ProfileMe, ProfileView},
-        puzzles::Puzzles,
-        register::Register,
+        messages::MessagesPage,
+        profile_view::{archive_view, profile_tab_view, profile_view, ProfileMe, ProfileTab},
         reset_password::ResetPassword,
-        resources::Resources,
-        rules::Rules,
-        rules_summary::RulesSummary,
-        strategy::Strategy,
-        terms::Terms,
-        top_players::{TopBots, TopPlayers},
-        tournament::TournamentRoutes,
-        tournament_create::{TournamentCreate, TournamentCreateChooser, TournamentCreationKind},
-        tournaments::{
-            LegacyTournamentsRedirect,
-            MineTournamentsRedirect,
-            TournamentList,
-            Tournaments,
+        route_views::{
+            admin_view,
+            content_route,
+            game_route,
+            member_view,
+            message_view,
+            AdminPage,
+            ContentPage,
+            GamePage,
+            MemberPage,
         },
-        tutorial::Tutorial,
+        tournament::{tournament_browse_view, tournament_creation_view, TournamentRoutes},
+        tournament_create::TournamentCreationKind,
+        tournaments::{LegacyTournamentsRedirect, MineTournamentsRedirect, TournamentBrowseView},
     },
     providers::{
         challenges::provide_challenges,
@@ -178,46 +152,43 @@ pub fn App() -> impl IntoView {
                             path=path!("/@/me/tournaments/finished")
                             view=|| view! { <ProfileMe tab="/tournaments/finished" /> }
                         />
-                        <ParentRoute
-                            path=path!("/@/:username")
-                            view=|| {
-                                view! {
-                                    <ProfileView>
-                                        <Outlet />
-                                    </ProfileView>
-                                }
-                            }
-                        >
+                        <ParentRoute path=path!("/@/:username") view=profile_view()>
 
                             <Route
                                 path=path!("")
-                                view=|| view! { <DisplayGames tab_view=GameProgress::Playing /> }
+                                view=profile_tab_view(ProfileTab::Games(GameProgress::Playing))
                             />
                             <Route
                                 path=path!("playing")
-                                view=|| view! { <DisplayGames tab_view=GameProgress::Playing /> }
+                                view=profile_tab_view(ProfileTab::Games(GameProgress::Playing))
                             />
                             <Route
                                 path=path!("finished")
-                                view=|| view! { <DisplayGames tab_view=GameProgress::Finished /> }
+                                view=profile_tab_view(ProfileTab::Games(GameProgress::Finished))
                             />
                             <Route
                                 path=path!("unstarted")
-                                view=|| view! { <DisplayGames tab_view=GameProgress::Unstarted /> }
+                                view=profile_tab_view(ProfileTab::Games(GameProgress::Unstarted))
                             />
                             <ParentRoute
                                 path=path!("tournaments")
-                                view=|| view! { <ProfileTournaments /> }
+                                view=profile_tab_view(ProfileTab::Tournaments)
                             >
                                 <Route path=path!("") view=|| () />
                                 <Route path=path!("upcoming") view=|| () />
                                 <Route path=path!("finished") view=|| () />
                             </ParentRoute>
                         </ParentRoute>
-                        <Route path=path!("/register") view=|| view! { <Register /> } />
-                        <Route path=path!("/archive") view=|| view! { <GameSearch /> } />
-                        <Route path=path!("/top_players") view=|| view! { <TopPlayers /> } />
-                        <Route path=path!("/top_bots") view=|| view! { <TopBots /> } />
+                        <Route
+                            path=path!("/register")
+                            view=content_route(ContentPage::Registration)
+                        />
+                        <Route path=path!("/archive") view=archive_view() />
+                        <Route
+                            path=path!("/top_players")
+                            view=content_route(ContentPage::TopPlayers)
+                        />
+                        <Route path=path!("/top_bots") view=content_route(ContentPage::TopBots) />
                         <Route path=path!("/login") view=|| view! { <Login /> } />
                         <Route
                             path=path!("/forgot-password")
@@ -228,123 +199,103 @@ pub fn App() -> impl IntoView {
                             condition=is_logged_in
                             path=path!("/message")
                             redirect_path=|| untrack(login_redirect_url)
-                            view=MessagesLayout
+                            view=message_view(MessagesPage::Layout)
                         >
-                            <Route path=path!("") view=MessagesIndex />
-                            <Route path=path!("global") view=MessagesGlobalThread />
-                            <Route path=path!("dm/:username") view=MessagesDmThread />
-                            <Route path=path!("tournament/:nanoid") view=MessagesTournamentThread />
+                            <Route path=path!("") view=message_view(MessagesPage::Index) />
+                            <Route path=path!("global") view=message_view(MessagesPage::Global) />
+                            <Route
+                                path=path!("dm/:username")
+                                view=message_view(MessagesPage::Direct)
+                            />
+                            <Route
+                                path=path!("tournament/:nanoid")
+                                view=message_view(MessagesPage::Tournament)
+                            />
                             <Route
                                 path=path!("game/:nanoid/players")
-                                view=|| view! { <MessagesGameThread thread=GameThread::Players /> }
+                                view=message_view(MessagesPage::Game(GameThread::Players))
                             />
                             <Route
                                 path=path!("game/:nanoid/spectators")
-                                view=|| {
-                                    view! { <MessagesGameThread thread=GameThread::Spectators /> }
-                                }
+                                view=message_view(MessagesPage::Game(GameThread::Spectators))
                             />
                         </ProtectedParentRoute>
                         <ProtectedRoute
                             condition=is_logged_in
                             path=path!("/account")
                             redirect_path=|| untrack(login_redirect_url)
-                            view=|| view! { <Account /> }
+                            view=member_view(MemberPage::Account)
                         />
                         <Route
                             path=path!("/challenge/:nanoid")
-                            view=|| view! { <ChallengeView /> }
+                            view=game_route(GamePage::Challenge)
                         />
-                        <Route path=path!("/analysis") view=|| view! { <Analysis /> } />
-                        <Route path=path!("/analysis/:nanoid") view=|| view! { <Analysis /> } />
+                        <Route path=path!("/analysis") view=analysis_view() />
+                        <Route path=path!("/analysis/:nanoid") view=analysis_view() />
                         <ProtectedRoute
                             condition=is_logged_in
                             path=path!("/config")
                             redirect_path=|| untrack(login_redirect_url)
-                            view=|| view! { <Config /> }
+                            view=member_view(MemberPage::Preferences)
                         />
                         <ProtectedRoute
                             condition=is_logged_in
                             path=path!("/notifications")
                             redirect_path=|| untrack(login_redirect_url)
-                            view=|| view! { <Notifications /> }
+                            view=member_view(MemberPage::Notifications)
                         />
                         <TournamentRoutes />
                         <ProtectedRoute
                             condition=is_logged_in
                             path=path!("/tournaments/create")
                             redirect_path=|| untrack(login_redirect_url)
-                            view=|| view! { <TournamentCreateChooser /> }
+                            view=tournament_creation_view(None)
                         />
                         <ProtectedRoute
                             condition=is_logged_in
                             path=path!("/tournaments/create/arena")
                             redirect_path=|| untrack(login_redirect_url)
-                            view=|| {
-                                view! { <TournamentCreate kind=TournamentCreationKind::Arena /> }
-                            }
+                            view=tournament_creation_view(Some(TournamentCreationKind::Arena))
                         />
                         <ProtectedRoute
                             condition=is_logged_in
                             path=path!("/tournaments/create/swiss")
                             redirect_path=|| untrack(login_redirect_url)
-                            view=|| {
-                                view! { <TournamentCreate kind=TournamentCreationKind::Swiss /> }
-                            }
+                            view=tournament_creation_view(Some(TournamentCreationKind::Swiss))
                         />
                         <ProtectedRoute
                             condition=is_logged_in
                             path=path!("/tournaments/create/round-robin")
                             redirect_path=|| untrack(login_redirect_url)
-                            view=|| {
-                                view! {
-                                    <TournamentCreate kind=TournamentCreationKind::RoundRobin />
-                                }
-                            }
+                            view=tournament_creation_view(Some(TournamentCreationKind::RoundRobin))
                         />
                         <ProtectedRoute
                             condition=is_logged_in
                             path=path!("/tournaments/create/elimination")
                             redirect_path=|| untrack(login_redirect_url)
-                            view=|| {
-                                view! {
-                                    <TournamentCreate kind=TournamentCreationKind::Elimination />
-                                }
-                            }
+                            view=tournament_creation_view(Some(TournamentCreationKind::Elimination))
                         />
                         <ParentRoute
                             path=path!("/tournaments")
-                            view=|| {
-                                view! {
-                                    <Tournaments>
-                                        <Outlet />
-                                    </Tournaments>
-                                }
-                            }
+                            view=tournament_browse_view(TournamentBrowseView::Layout)
                         >
                             <Route
                                 path=path!("")
-                                view=|| {
-                                    view! {
-                                        <TournamentList category=TournamentCategory::Upcoming />
-                                    }
-                                }
+                                view=tournament_browse_view(
+                                    TournamentBrowseView::List(TournamentCategory::Upcoming),
+                                )
                             />
                             <Route
                                 path=path!("in-progress")
-                                view=|| {
-                                    view! {
-                                        <TournamentList category=TournamentCategory::InProgress />
-                                    }
-                                }
+                                view=tournament_browse_view(
+                                    TournamentBrowseView::List(TournamentCategory::InProgress),
+                                )
                             />
                             <Route
                                 path=path!("finished")
-                                view=|| {
-                                    view! {
-                                        <TournamentList category=TournamentCategory::Finished />
-                                    }
-                                }
+                                view=tournament_browse_view(
+                                    TournamentBrowseView::List(TournamentCategory::Finished),
+                                )
                             />
                             <Route
                                 path=path!("future")
@@ -413,11 +364,9 @@ pub fn App() -> impl IntoView {
                             >
                                 <Route
                                     path=path!("")
-                                    view=|| {
-                                        view! {
-                                            <TournamentList category=TournamentCategory::Organizing />
-                                        }
-                                    }
+                                    view=tournament_browse_view(
+                                        TournamentBrowseView::List(TournamentCategory::Organizing),
+                                    )
                                 />
                             </ProtectedParentRoute>
                             <ProtectedParentRoute
@@ -428,42 +377,46 @@ pub fn App() -> impl IntoView {
                             >
                                 <Route
                                     path=path!("")
-                                    view=|| {
-                                        view! {
-                                            <TournamentList category=TournamentCategory::Invitations />
-                                        }
-                                    }
+                                    view=tournament_browse_view(
+                                        TournamentBrowseView::List(TournamentCategory::Invitations),
+                                    )
                                 />
                             </ProtectedParentRoute>
                         </ParentRoute>
-                        <Route path=path!("/donate") view=|| view! { <Donate /> } />
-                        <Route path=path!("/faq") view=|| view! { <Faq /> } />
-                        <Route path=path!("/privacy") view=|| view! { <Privacy /> } />
-                        <Route path=path!("/terms") view=|| view! { <Terms /> } />
-                        <Route path=path!("/puzzles") view=|| view! { <Puzzles /> } />
-                        <Route path=path!("/rules") view=|| view! { <Rules /> } />
-                        <Route path=path!("/strategy") view=|| view! { <Strategy /> } />
-                        <Route path=path!("/resources") view=|| view! { <Resources /> } />
-                        <Route path=path!("/tutorial") view=|| view! { <Tutorial /> } />
-                        <Route path=path!("/rules_summary") view=|| view! { <RulesSummary /> } />
-                        <Route path=path!("/game/:nanoid") view=|| view! { <Play /> } />
+                        <Route path=path!("/donate") view=content_route(ContentPage::Donate) />
+                        <Route path=path!("/faq") view=content_route(ContentPage::Faq) />
+                        <Route path=path!("/privacy") view=content_route(ContentPage::Privacy) />
+                        <Route path=path!("/terms") view=content_route(ContentPage::Terms) />
+                        <Route path=path!("/puzzles") view=content_route(ContentPage::Puzzles) />
+                        <Route path=path!("/rules") view=content_route(ContentPage::Rules) />
+                        <Route path=path!("/strategy") view=content_route(ContentPage::Strategy) />
+                        <Route
+                            path=path!("/resources")
+                            view=content_route(ContentPage::Resources)
+                        />
+                        <Route path=path!("/tutorial") view=content_route(ContentPage::Tutorial) />
+                        <Route
+                            path=path!("/rules_summary")
+                            view=content_route(ContentPage::RulesSummary)
+                        />
+                        <Route path=path!("/game/:nanoid") view=game_route(GamePage::Live) />
                         <ProtectedRoute
                             condition=is_admin
                             path=path!("/admin")
                             redirect_path=|| "/"
-                            view=|| view! { <Admin /> }
+                            view=admin_view(AdminPage::Dashboard)
                         />
                         <ProtectedRoute
                             condition=is_admin
                             path=path!("/admin/telemetry")
                             redirect_path=|| "/"
-                            view=|| view! { <AdminTelemetry /> }
+                            view=admin_view(AdminPage::Telemetry)
                         />
                         <ProtectedRoute
                             condition=is_admin
                             path=path!("/admin/push-metrics")
                             redirect_path=|| "/"
-                            view=|| view! { <AdminPushMetrics /> }
+                            view=admin_view(AdminPage::PushMetrics)
                         />
                     </ParentRoute>
                 </Routes>

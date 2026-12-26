@@ -32,7 +32,7 @@ pub fn Home() -> impl IntoView {
                                     <div class="mx-auto w-full max-w-4xl">
                                         <RlBanner
                                             title=banner.title
-                                            content=banner.content
+                                            content_html=banner.content_html
                                             starts_at=banner.starts_at
                                         />
                                     </div>

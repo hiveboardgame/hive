@@ -1,6 +1,7 @@
 mod arena;
 mod common;
 mod elimination;
+mod render;
 mod round_robin;
 mod swiss;
 
@@ -10,6 +11,8 @@ use elimination::EliminationCreationForm;
 use leptos::prelude::*;
 use round_robin::RoundRobinCreationForm;
 use swiss::SwissCreationForm;
+
+pub(super) use render::render_tournament_creation;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TournamentCreationKind {

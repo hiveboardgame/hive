@@ -18,6 +18,62 @@ DESTRUCTIVE_SQL='DROP[[:space:]]+(MATERIALIZED[[:space:]]+)?(COLUMN|TABLE|INDEX|
 UPSTREAM_HELPER="/usr/local/sbin/hive-upstream"
 SCRIPTS_DIR="$PROJECT_ROOT/scripts"
 
+build_release() (
+    local expected_version installed_version
+    if ! expected_version=$(<.cargo/cargo-leptos-version); then
+        printf 'ERROR: run build_release from the checkout root (no .cargo/cargo-leptos-version in %s).\n' "$PWD" >&2
+        return 1
+    fi
+    if ! installed_version=$(cargo leptos --version) ||
+        [[ "$installed_version" != "cargo-leptos $expected_version" ]]; then
+        printf 'ERROR: Release builds require cargo-leptos %s (found %s).\n' \
+            "$expected_version" "${installed_version:-none}" >&2
+        printf 'Install it with cargo install --locked --version %s cargo-leptos.\n' \
+            "$expected_version" >&2
+        return 1
+    fi
+
+    local -a args=(leptos build -r --split --features split-routes)
+    local arg add_locked=1 parallel=${HIVE_RELEASE_PARALLEL:-0}
+    for arg in "$@"; do
+        case "$arg" in
+            --cargo-locked|--cargo-frozen) add_locked=0 ;;
+            --frontend-only|--server-only) parallel=0 ;;
+        esac
+    done
+    if [[ $add_locked == 1 ]]; then
+        args+=(--cargo-locked)
+    fi
+    if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3) )); then
+        parallel=0
+    fi
+    export LEPTOS_HASH_FILES=true
+    if [[ $parallel != 1 ]]; then
+        cargo "${args[@]}" --precompress "$@"
+        return
+    fi
+
+    # The server reads the frontend's hash.txt and precompressed assets at runtime.
+    local status=0
+    # Job control gives each half its own process group so a failure also stops its rustc children.
+    set -m
+    trap '
+        for pid in $(jobs -p); do kill -- -"$pid" 2>/dev/null || :; done
+        wait || :
+    ' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    cargo "${args[@]}" --frontend-only --precompress "$@" &
+    cargo "${args[@]}" --server-only "$@" &
+
+    wait -n || status=$?
+    if [[ $status == 0 ]]; then
+        wait -n || status=$?
+    fi
+    return "$status"
+)
+
 slot_port() {
     case "$1" in
         blue)  echo 3000 ;;

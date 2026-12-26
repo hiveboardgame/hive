@@ -30,6 +30,7 @@
     "decline": "Decline",
     "reject": "Reject",
     "refresh": "Refresh",
+    "route_load_failed": "Hive could not load this page.",
     "apply": "Apply",
     "clear": "Clear",
     "any": "Any",

@@ -1,6 +1,22 @@
 use crate::common::{chat_link_href, validated_link_url};
-use markdown::{Constructs, Options, ParseOptions};
+use markdown::{CompileOptions, Constructs, Options, ParseOptions};
 use url::Url;
+
+pub(crate) fn render_banner_markdown(content: &str) -> String {
+    // Only administrators can edit this banner. Preserve their embedded HTML.
+    markdown::to_html_with_options(
+        content,
+        &Options {
+            compile: CompileOptions {
+                allow_dangerous_html: true,
+                allow_dangerous_protocol: false,
+                ..CompileOptions::default()
+            },
+            ..Options::default()
+        },
+    )
+    .unwrap_or_default()
+}
 
 pub fn markdown_to_html(markdown: &str) -> Option<String> {
     let options = &Options {
