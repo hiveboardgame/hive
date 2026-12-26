@@ -7,7 +7,8 @@ usage() {
     cat << USAGE
 usage: hive-cleanup [<name>...]
 Lists worktrees, managed databases, proxy routes and optional Claude project leftovers,
-lets you pick which to remove, and asks before removing. hive-* databases that no
+lets you pick which to remove, and asks before removing. Claude transcripts go with a
+clean, merged worktree; otherwise you are asked about them. hive-* databases that no
 checkout has claimed show up as db:<name> with no owner and are never preselected;
 they may belong to another clone. Names given as arguments are
 preselected. Without arguments, it fetches main and preselects clean worktrees whose
@@ -18,7 +19,8 @@ USAGE
 }
 
 declare -A HAS_DIR HAS_ENV HAS_DB HAS_TEST_DB HAS_ROUTE HAS_CLAUDE PORT DIRTY
-declare -A DIR_BYTES DB_BYTES TEST_DB_BYTES
+declare -A DIR_BYTES DB_BYTES TEST_DB_BYTES CLAUDE_BYTES
+declare -A DROP_TRANSCRIPTS=()
 declare -A ORPHAN_DB UNOWNED_DB MERGED
 NAMES=()
 SUGGESTED=()
@@ -117,6 +119,7 @@ measure_sizes() {
         DIR_BYTES[$name]=0
         DB_BYTES[$name]=0
         TEST_DB_BYTES[$name]=0
+        CLAUDE_BYTES[$name]=0
         if [ -n "${HAS_DIR[$name]:-}" ]; then
             # du includes ignored build outputs, without following shared symlinks.
             usage=$(du -sk "$(wt_dir "$name")")
@@ -130,6 +133,10 @@ measure_sizes() {
         fi
         if [ -n "${HAS_TEST_DB[$name]:-}" ]; then
             TEST_DB_BYTES[$name]=$(db_size_bytes "$(test_db_name "$name")")
+        fi
+        if [ -n "${HAS_CLAUDE[$name]:-}" ]; then
+            usage=$(du -sk "$(claude_project_dir "$(wt_dir "$name")")")
+            CLAUDE_BYTES[$name]=$((${usage%%[[:space:]]*} * 1024))
         fi
     done
 }
@@ -270,7 +277,9 @@ check_merged() {
         else
             continue
         fi
-        if [ "${DIRTY[$name]:-0}" -gt 0 ]; then
+        if ! git -C "$dir" status --porcelain > /dev/null 2>&1; then
+            MERGE_NOTES+=("$name is merged but git cannot read its status; not preselected")
+        elif [ "${DIRTY[$name]:-0}" -gt 0 ]; then
             MERGE_NOTES+=("$name is merged but has ${DIRTY[$name]} uncommitted change(s); not preselected")
         else
             SUGGESTED+=("$name")
@@ -309,14 +318,14 @@ describe() {
     files=$([ -n "${HAS_DIR[$name]:-}" ] && format_bytes "${DIR_BYTES[$name]}" || echo "-")
     db=$([ -n "${HAS_DB[$name]:-${ORPHAN_DB[$name]:-}}" ] && format_bytes "${DB_BYTES[$name]}" || echo "-")
     tdb=$([ -n "${HAS_TEST_DB[$name]:-}" ] && format_bytes "${TEST_DB_BYTES[$name]}" || echo "-")
-    total=$(format_bytes "$((DIR_BYTES[$name] + DB_BYTES[$name] + TEST_DB_BYTES[$name]))")
+    total=$(format_bytes "$((DIR_BYTES[$name] + DB_BYTES[$name] + TEST_DB_BYTES[$name] + CLAUDE_BYTES[$name]))")
     port="-"
     if [ -n "${PORT[$name]:-}" ]; then
         port=":${PORT[$name]}"
         [[ $(instance_status "$name" "${PORT[$name]}") == running* ]] && port="$port RUNNING"
     fi
     route=$([ -n "${HAS_ROUTE[$name]:-}" ] && echo yes || echo "-")
-    claude=$([ -n "${HAS_CLAUDE[$name]:-}" ] && echo yes || echo "-")
+    claude=$([ -n "${HAS_CLAUDE[$name]:-}" ] && format_bytes "${CLAUDE_BYTES[$name]}" || echo "-")
     table_row "$name" "$wt" "$merged" "$files" "$db" "$tdb" "$total" "$port" "$route" "$claude"
 }
 
@@ -377,6 +386,30 @@ stop_instance() {
     die "pid ${pids[*]} still alive after 10 s; stop $name before cleaning it up"
 }
 
+has_transcripts() {
+    [ -n "${HAS_CLAUDE[$1]:-}" ] &&
+        [ -n "$(find "$(claude_project_dir "$(wt_dir "$1")")" -mindepth 1 -maxdepth 1 ! -name memory -print -quit)" ]
+}
+
+in_use() {
+    local dir=$1 cwds
+    cwds=$(lsof -a -u "$(id -u)" -d cwd -Fn 2> /dev/null) || true
+    [[ $cwds$'\n' == *"n$dir"[/$'\n']* ]]
+}
+
+choose_transcripts() {
+    local name=$1 reason=""
+    has_transcripts "$name" || return 0
+    if [[ " ${SUGGESTED[*]} " != *" $name "* ]]; then
+        reason="not confirmed as merged and clean"
+    elif in_use "$(wt_dir "$name")"; then
+        reason="a program is still open in the worktree"
+    fi
+    if [ -z "$reason" ] || confirm "delete Claude transcripts of $name ($(format_bytes "${CLAUDE_BYTES[$name]}"), $reason)?"; then
+        DROP_TRANSCRIPTS[$name]=1
+    fi
+}
+
 remove_name() {
     local name=$1 dir main project
     if [ -n "${ORPHAN_DB[$name]:-}" ]; then
@@ -407,8 +440,12 @@ remove_name() {
     rm -f "$CADDY_DIR/share/$name"
     if [ -n "${HAS_CLAUDE[$name]:-}" ]; then
         project=$(claude_project_dir "$dir")
+        if [ -n "${DROP_TRANSCRIPTS[$name]:-}" ]; then
+            find "$project" -mindepth 1 -maxdepth 1 ! -name memory -exec rm -rf {} +
+            log "deleted Claude transcripts of $name"
+        fi
         [ -L "$project/memory" ] && rm "$project/memory"
-        rmdir "$project" 2> /dev/null || log "kept $project (session transcripts)"
+        rmdir "$project" 2> /dev/null || log "kept $project"
     fi
     return 0
 }
@@ -426,7 +463,7 @@ main() {
         log "nothing to clean up"
         exit 0
     fi
-    local n preselected="" selection picks=() name found total_files=0 total_dbs=0 total note
+    local n preselected="" selection picks=() name found total_files=0 total_dbs=0 total_claude=0 total note
     for n in "$@"; do
         found=0
         for name in "${NAMES[@]}"; do
@@ -476,13 +513,18 @@ main() {
         total_files=$((total_files + DIR_BYTES[$name]))
         total_dbs=$((total_dbs + DB_BYTES[$name] + TEST_DB_BYTES[$name]))
     done
-    total=$(format_bytes "$((total_files + total_dbs))")
-
     echo >&2
+    for name in "${picks[@]}"; do
+        choose_transcripts "$name"
+        [ -z "${DROP_TRANSCRIPTS[$name]:-}" ] || total_claude=$((total_claude + CLAUDE_BYTES[$name]))
+    done
+    total=$(format_bytes "$((total_files + total_dbs + total_claude))")
+
     log "this removes, for: ${picks[*]}"
     log "  the selected worktree directories and databases, Caddy routes, and optional Claude memory links"
+    [ ${#DROP_TRANSCRIPTS[@]} -eq 0 ] || log "  Claude transcripts of: ${!DROP_TRANSCRIPTS[*]}"
     log "  branches are kept"
-    log "  estimated size: $total (files: $(format_bytes "$total_files"), databases: $(format_bytes "$total_dbs"))"
+    log "  estimated size: $total (files: $(format_bytes "$total_files"), databases: $(format_bytes "$total_dbs"), transcripts: $(format_bytes "$total_claude"))"
     log "  actual space freed can differ with snapshots, compression, or shared file blocks"
     for name in "${picks[@]}"; do
         if [ "${DIRTY[$name]:-0}" -gt 0 ]; then
@@ -497,7 +539,7 @@ main() {
     for name in "${picks[@]}"; do remove_name "$name"; done
     git -C "$(main_checkout)" worktree prune
     caddy_reload_if_running
-    log "done; removed an estimated $total of worktree files and databases"
+    log "done; removed an estimated $total"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

@@ -100,6 +100,9 @@ Cleanup removes selected worktrees, their databases, and proxy routes. It shows
 estimated sizes and asks before deleting, stopping a running app, or discarding
 uncommitted changes. Branches, main databases, and seed templates are kept.
 
+Claude transcripts are deleted together with a clean, merged worktree. If the worktree is
+already gone, still in use, or not confirmed as merged, cleanup shows their size and asks.
+
 Databases from older setups carry no owner, and once their worktree is gone nothing ties
 them to it. Cleanup lists any such `hive-*` database as `db:<name>` with no owner. It
 never preselects them, since another clone of the repository may use them.
