@@ -167,7 +167,7 @@ pub async fn callback(
             .body(UiError::DiscordFailed.message(request_locale(&request)))
     } else {
         HttpResponse::Found()
-            .insert_header(("Location", "/notifications"))
+            .insert_header(("Location", "/notifications?sheet=discord"))
             .finish()
     };
     clear_discord_link_cookie(&mut response)?;

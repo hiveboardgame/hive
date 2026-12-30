@@ -6,6 +6,7 @@ use crate::{
     },
     i18n::*,
     providers::{AuthContext, AuthIdentity},
+    redesign::primitives::button::{button_class, ButtonSize, ButtonVariant},
 };
 use leptos::{
     either::{Either, EitherOf3},
@@ -18,16 +19,14 @@ use uuid::Uuid;
 
 use super::{
     actions::{DmActions, GameActions, TournamentActions},
-    MESSAGES_PRIMARY_HEADER_CLASS,
     MESSAGE_ROOT_PATH,
 };
 
-const MESSAGES_THREAD_PANE_CLASS: &str =
-    "flex min-h-0 flex-1 flex-col overflow-hidden bg-light dark:bg-surface-muted";
-const MESSAGES_INDEX_PANE_CLASS: &str =
-    "hidden min-h-0 flex-1 flex-col overflow-hidden bg-light dark:bg-surface-muted sm:flex";
-const MESSAGES_CHAT_BODY_CLASS: &str =
-    "overflow-hidden flex-1 min-h-0 bg-even-light/95 dark:bg-surface-panel";
+const MESSAGES_THREAD_PANE_CLASS: &str = "flex min-h-0 flex-1 flex-col overflow-hidden";
+const MESSAGES_INDEX_PANE_CLASS: &str = "hidden min-h-0 flex-1 flex-col overflow-hidden sm:flex";
+const MESSAGES_CHAT_BODY_CLASS: &str = "hg-skin overflow-hidden flex-1 min-h-0";
+const MESSAGES_PRIMARY_HEADER_CLASS: &str =
+    "flex min-h-14 items-center gap-3 border-b border-border px-3 py-2";
 
 #[component]
 pub fn MessagesIndex() -> impl IntoView {
@@ -57,9 +56,12 @@ pub fn MessagesGlobalThread() -> impl IntoView {
         }
     });
     view! {
-        <MessagesThreadFrame title=Signal::derive(move || {
-            t_string!(i18n, messages.sections.recent_announcements).to_string()
-        })>
+        <MessagesThreadFrame
+            title=Signal::derive(move || {
+                t_string!(i18n, messages.sections.recent_announcements).to_string()
+            })
+            profile_href=None
+        >
             <div class=MESSAGES_CHAT_BODY_CLASS>
                 <ResolvedChatWindow conversation=ConversationKey::Global composer_mode />
             </div>
@@ -104,7 +106,7 @@ pub(super) fn MessagesResolvedDmView(
     let self_dm_error =
         Signal::derive(move || t_string!(i18n, messages.chat.self_dm_unsupported).to_string());
     view! {
-        <MessagesThreadFrame title>
+        <MessagesThreadFrame title profile_href=(!peer_deleted).then(|| format!("/@/{username}"))>
             {move || match current_user_id.get() {
                 Some(current_user_id) if current_user_id != other_user_id => {
                     EitherOf3::A(
@@ -136,7 +138,7 @@ pub(super) fn MessagesResolvedTournamentView(
 ) -> impl IntoView {
     let conversation = ConversationKey::Tournament(tournament_id.clone());
     view! {
-        <MessagesThreadFrame title=Signal::derive(move || title.clone())>
+        <MessagesThreadFrame title=Signal::derive(move || title.clone()) profile_href=None>
             <TournamentActions tournament_id=tournament_id />
             <div class=MESSAGES_CHAT_BODY_CLASS>
                 <ResolvedChatWindow conversation />
@@ -162,7 +164,7 @@ pub(super) fn MessagesResolvedGameView(
         GameThread::Spectators => t_string!(i18n, messages.chat.spectator_chat).to_string(),
     });
     view! {
-        <MessagesThreadFrame title>
+        <MessagesThreadFrame title profile_href=None>
             <GameActions game_id thread access />
             {if access.can_read(thread) {
                 Either::Left(
@@ -190,8 +192,13 @@ pub(super) fn MessagesResolvedGameView(
 }
 
 #[component]
-fn MessagesThreadFrame(title: Signal<String>, children: Children) -> impl IntoView {
+fn MessagesThreadFrame(
+    title: Signal<String>,
+    #[prop(optional_no_strip)] profile_href: Option<String>,
+    children: Children,
+) -> impl IntoView {
     let i18n = use_i18n();
+    let heading = move || title.get();
     view! {
         <div class=MESSAGES_THREAD_PANE_CLASS>
             <div class=MESSAGES_PRIMARY_HEADER_CLASS>
@@ -199,14 +206,28 @@ fn MessagesThreadFrame(title: Signal<String>, children: Children) -> impl IntoVi
                     href=MESSAGE_ROOT_PATH
                     prop:replace=true
                     scroll=false
-                    attr:class="no-link-style ui-button ui-button-secondary ui-button-sm flex-shrink-0 sm:hidden"
+                    attr:class=button_class(
+                        ButtonVariant::Outline,
+                        ButtonSize::IconLarge,
+                        "no-link-style sm:hidden",
+                    )
                     attr:aria-label=move || t_string!(i18n, messages.page.back_to_conversations)
                 >
-                    <Icon icon=icondata_lu::LuArrowLeft attr:class="size-4 shrink-0" />
-                    <span>{t!(i18n, messages.page.conversations)}</span>
+                    <Icon icon=icondata_lu::LuChevronLeft attr:class="size-4" />
                 </A>
-                <h2 class="flex-1 min-w-0 text-lg font-bold text-gray-900 dark:text-gray-100 truncate">
-                    {move || title.get()}
+                <h2 class="flex-1 min-w-0 truncate type-title text-heading">
+                    {match profile_href {
+                        Some(href) => {
+                            Either::Left(
+                                view! {
+                                    <a href=href class="hover:underline no-link-style">
+                                        {heading}
+                                    </a>
+                                },
+                            )
+                        }
+                        None => Either::Right(heading),
+                    }}
                 </h2>
             </div>
             {children()}
@@ -221,7 +242,7 @@ pub(super) fn MessagesStatusFrame(
     #[prop(optional)] retry: Option<Callback<web_sys::MouseEvent>>,
 ) -> impl IntoView {
     view! {
-        <MessagesThreadFrame title>
+        <MessagesThreadFrame title profile_href=None>
             <MessagesStatusContent message retry />
         </MessagesThreadFrame>
     }
@@ -234,7 +255,7 @@ fn MessagesStatusContent(
 ) -> impl IntoView {
     let i18n = use_i18n();
     view! {
-        <div class="flex flex-1 justify-center items-center p-4 bg-even-light/95 dark:bg-surface-panel">
+        <div class="flex flex-1 justify-center items-center p-4 hg-skin">
             <div class="max-w-sm ui-empty-state" role="status">
                 <p class="text-sm font-medium">{move || message.get()}</p>
                 <ShowLet some=move || retry let:retry>

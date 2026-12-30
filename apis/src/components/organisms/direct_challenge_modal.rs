@@ -9,7 +9,9 @@ use leptos::prelude::*;
 pub fn DirectChallengeModal(state: DirectChallengeState) -> impl IntoView {
     view! {
         <Modal dialog_el=state.dialog_el>
-            <ChallengeCreate opponent=state.target />
+            <div class="hg-skin">
+                <ChallengeCreate opponent=state.target />
+            </div>
         </Modal>
     }
 }

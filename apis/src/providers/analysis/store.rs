@@ -232,6 +232,30 @@ impl AnalysisStore {
             .with(|arena| arena.node(selected).and_then(|node| node.hash))
     }
 
+    /// Every move of the tree, whatever the move list has folded away.
+    pub fn all_rows(&self) -> Vec<VisibleRow> {
+        self.0.selected_path().with(|selected_path| {
+            self.0
+                .arena()
+                .with(|arena| build_visible_rows(arena, &HashSet::new(), selected_path))
+        })
+    }
+
+    /// The moves leading to the selected one and on along its main continuation.
+    pub fn current_line(&self) -> HashSet<NodeId> {
+        self.0.selected_path().with(|selected_path| {
+            self.0.arena().with(|arena| {
+                let mut line: HashSet<NodeId> = selected_path.iter().copied().collect();
+                let mut next = selected_path.last().copied();
+                while let Some(node) = next.and_then(|id| arena.node(id)) {
+                    next = node.children.first().copied();
+                    line.extend(next);
+                }
+                line
+            })
+        })
+    }
+
     pub fn visible_row_count(&self) -> usize {
         self.0.visible_rows().with(Vec::len)
     }
@@ -271,6 +295,15 @@ impl AnalysisStore {
             .with_untracked(|arena| arena.node(node_id).and_then(|node| node.value.clone()))
     }
 
+    /// The move before this one, and the one that carries its line on.
+    pub fn links_untracked(&self, node_id: NodeId) -> (Option<NodeId>, Option<NodeId>) {
+        self.0.arena().with_untracked(|arena| {
+            arena.node(node_id).map_or((None, None), |node| {
+                (node.parent, node.children.first().copied())
+            })
+        })
+    }
+
     pub fn node_is_on_current_path(&self, node_id: NodeId) -> bool {
         let Some(depth) = self
             .0
@@ -297,6 +330,21 @@ impl AnalysisStore {
             arena
                 .node(selected)
                 .and_then(|node| node.children.first().copied())
+        })
+    }
+
+    /// The end of the line running through the selected move.
+    pub fn last_history_target_node_id(&self) -> Option<NodeId> {
+        let selected = self.selected_node_id();
+        self.0.arena().with(|arena| {
+            let mut last = selected;
+            while let Some(next) = arena
+                .node(last)
+                .and_then(|node| node.children.first().copied())
+            {
+                last = next;
+            }
+            (last != selected).then_some(last)
         })
     }
 

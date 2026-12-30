@@ -6,22 +6,26 @@ use crate::{
 };
 use leptos::{prelude::*, task::spawn_local};
 
+pub fn select_locale(locale: Locale) {
+    use_i18n().set_locale(locale);
+    let logged_in = matches!(
+        expect_context::<AuthContext>().identity.get_untracked(),
+        Some(AuthIdentity::User(_)),
+    );
+    if logged_in {
+        let code = locale.to_string();
+        spawn_local(async move {
+            let _ = edit_lang(code).await;
+        });
+    }
+}
+
 #[component]
 pub fn LocaleDropdown() -> impl IntoView {
     let hamburger_show = RwSignal::new(false);
     let onclick_close = move |locale: Locale| {
-        use_i18n().set_locale(locale);
+        select_locale(locale);
         hamburger_show.update(|b| *b = false);
-        let logged_in = matches!(
-            expect_context::<AuthContext>().identity.get_untracked(),
-            Some(AuthIdentity::User(_)),
-        );
-        if logged_in {
-            let code = locale.to_string();
-            spawn_local(async move {
-                let _ = edit_lang(code).await;
-            });
-        }
     };
     let i18n = use_i18n();
     view! {

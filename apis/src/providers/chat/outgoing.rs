@@ -371,6 +371,7 @@ impl Chat {
         let persisted_message_id = container.message.id;
         let is_global = matches!(&container.key, ConversationKey::Global);
         let alert_message = is_global.then(|| container.message.message.clone());
+        let body = container.message.message.clone();
 
         if from_self {
             if let Some(conversation) = &conversation {
@@ -387,7 +388,7 @@ impl Chat {
                 return;
             }
         }
-        self.publish_catalog_activity(&key, persisted_message_id);
+        self.publish_catalog_activity(&key, persisted_message_id, &body);
 
         if is_global {
             let alerts = expect_context::<AlertsContext>();

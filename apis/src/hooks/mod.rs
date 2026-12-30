@@ -1,14 +1,17 @@
 pub(crate) mod analysis_href;
 pub mod arena_clock;
 pub mod clipboard_copy;
+pub mod finished_game;
 pub mod history_nav;
 pub mod install_nudge;
 pub mod move_animation;
+pub mod ongoing_games;
 pub mod piece_drag;
 pub mod reload_on_new_release;
 pub mod site_footer;
 pub mod sync_user_locale;
 pub mod tap_feedback;
+pub mod tutorial_clock;
 pub mod web_push_nav_listener;
 pub mod web_push_reconcile;
 pub mod websocket_refresh;

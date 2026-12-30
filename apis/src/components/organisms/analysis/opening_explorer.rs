@@ -7,7 +7,7 @@ use crate::{
         PieceType,
     },
     components::atoms::{
-        bug_tile::BugTile,
+        bug_tile::{piece_rim, BugTile},
         rating::{icon_for_speed, Rating},
     },
     functions::opening_explorer::opening_explorer,
@@ -128,7 +128,7 @@ fn ResultBar(white: i64, draws: i64, black: i64, total: i64) -> impl IntoView {
             >
                 {move || if d >= 12.0 { format!("{d:.0}%") } else { String::new() }}
             </div>
-            <div class="text-white bg-black" style:width=move || format!("{b}%")>
+            <div class="text-white bg-(--hg-share-black)" style:width=move || format!("{b}%")>
                 {move || if b >= 12.0 { format!("{b:.0}%") } else { String::new() }}
             </div>
         </div>
@@ -140,11 +140,13 @@ pub fn OpeningExplorer() -> impl IntoView {
     let i18n = use_i18n();
     let analysis = expect_context::<AnalysisContext>();
     let game_state = expect_context::<GameStateStore>();
-    let api = expect_context::<ApiRequestsProvider>().0;
     let preview_snapshot = analysis.preview;
 
     let game_type = analysis.store.game_type_untracked();
-    let filters = RwSignal::new(ExplorerFilters::new(game_type));
+    let filters = use_context::<SharedExplorerFilters>().map_or_else(
+        || RwSignal::new(ExplorerFilters::new(game_type)),
+        |shared| shared.0,
+    );
 
     let selected_hash = Signal::derive(move || analysis.store.selected_hash());
     let local_position = Memo::new(move |_| {
@@ -209,26 +211,7 @@ pub fn OpeningExplorer() -> impl IntoView {
         }
     });
 
-    // Play a suggested move. First undo any active preview so we commit from the real position
-    // (the board is showing the previewed state while hovered), then play it the normal way.
-    let play_move = Callback::new(move |(piece, position): (Piece, Position)| {
-        analysis.reset_preview(game_state);
-        let playable = game_state.state().with_untracked(|state| {
-            state
-                .clone()
-                .play_turn_from_position(piece, position)
-                .is_ok()
-        });
-        if !playable {
-            return;
-        }
-        analysis.explorer_plays.update(|plays| *plays += 1);
-        game_state.move_info().update(|move_info| {
-            move_info.active = Some((piece, PieceType::Move));
-            move_info.target_position = Some(position);
-        });
-        game_state.move_active(Some(analysis), api.get_untracked());
-    });
+    let play_move = use_play_suggestion();
 
     // "Search this position" URL; hashed from the position, not the tree, so it also works at
     // a HOP root where no move has been played.
@@ -279,6 +262,116 @@ pub fn OpeningExplorer() -> impl IntoView {
         </div>
     }
 }
+
+fn use_play_suggestion() -> Callback<(Piece, Position)> {
+    let analysis = expect_context::<AnalysisContext>();
+    let game_state = expect_context::<GameStateStore>();
+    let api = expect_context::<ApiRequestsProvider>().0;
+    // Play a suggested move. First undo any active preview so we commit from the real position
+    // (the board is showing the previewed state while hovered), then play it the normal way.
+    Callback::new(move |(piece, position): (Piece, Position)| {
+        analysis.reset_preview(game_state);
+        let playable = game_state.state().with_untracked(|state| {
+            state
+                .clone()
+                .play_turn_from_position(piece, position)
+                .is_ok()
+        });
+        if !playable {
+            return;
+        }
+        analysis.explorer_plays.update(|plays| *plays += 1);
+        game_state.move_info().update(|move_info| {
+            move_info.active = Some((piece, PieceType::Move));
+            move_info.target_position = Some(position);
+        });
+        game_state.move_active(Some(analysis), api.get_untracked());
+    })
+}
+
+/// The most played continuations as small floating chips, for screens without room for the
+/// whole table.
+#[component]
+pub fn ExplorerChips() -> impl IntoView {
+    let analysis = expect_context::<AnalysisContext>();
+    let game_state = expect_context::<GameStateStore>();
+    let play_move = use_play_suggestion();
+    let filters = use_context::<SharedExplorerFilters>().map_or_else(
+        || RwSignal::new(ExplorerFilters::new(analysis.store.game_type_untracked())),
+        |shared| shared.0,
+    );
+    let selected_hash = Signal::derive(move || analysis.store.selected_hash());
+    let local_position = Memo::new(move |_| {
+        let _selected_node = analysis.store.selected_node_id();
+        game_state.state().with_untracked(local_moves)
+    });
+    let at_pre_game = Memo::new(move |_| {
+        let _document = analysis.store.document_generation();
+        analysis.store.is_at_start()
+    });
+    // Client only, so the server never renders a board it cannot act on.
+    let resource = LocalResource::new(move || {
+        let key = explorer_position_key(selected_hash.get(), at_pre_game.get());
+        let filters = filters.get();
+        async move { opening_explorer(key, filters).await }
+    });
+    let chips = move || {
+        let response = resource.get()?.ok()?;
+        Some(local_position.with(|local| {
+            response
+                .moves
+                .iter()
+                .filter(|m| m.total > 0)
+                .filter_map(|m| {
+                    let (piece, position, label) = local.get(&(m.next_hash as u64))?.clone();
+                    Some((piece, position, label, m.clone()))
+                })
+                .take(3)
+                .map(|(piece, position, label, m)| {
+                    let share = move |count| format!("{:.0}%", pct(count, m.total));
+                    view! {
+                        <button
+                            type="button"
+                            class="flex gap-2 items-center py-1 pr-3 pl-2 tabular-nums rounded-full cursor-pointer pointer-events-auto glass type-small"
+                            on:click=move |_| play_move.run((piece, position))
+                        >
+                            <span class=piece_rim(piece)>
+                                <BugTile piece />
+                            </span>
+                            <span class="sr-only">{label}</span>
+                            <span class="flex overflow-hidden w-32 text-center rounded-md">
+                                <span
+                                    class="text-black min-w-8 bg-(--hg-share-white)"
+                                    style:flex-grow=m.white_wins.to_string()
+                                >
+                                    {share(m.white_wins)}
+                                </span>
+                                <span
+                                    class="text-black min-w-8 bg-(--hg-share-draw)"
+                                    style:flex-grow=m.draws.to_string()
+                                >
+                                    {share(m.draws)}
+                                </span>
+                                <span
+                                    class="text-white bg-black min-w-8"
+                                    style:flex-grow=m.black_wins.to_string()
+                                >
+                                    {share(m.black_wins)}
+                                </span>
+                            </span>
+                        </button>
+                    }
+                })
+                .collect_view()
+        }))
+    };
+    // Its own boundary: a reload must not blank the whole page behind the outer Suspense.
+    view! { <Transition>{chips}</Transition> }
+}
+
+/// Lets several explorer views on one screen follow the same filters.
+#[derive(Clone, Copy)]
+pub struct SharedExplorerFilters(pub RwSignal<ExplorerFilters>);
 
 fn render_response(
     response: ExplorerResponse,

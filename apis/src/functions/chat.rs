@@ -13,6 +13,7 @@ use db_lib::{
         chat_inbox_unread_states,
         get_dm_conversations_for_user,
         get_game_channels_for_user,
+        get_latest_announcement,
         get_tournament_channels_for_user,
         get_tournament_thread_data as db_get_tournament_thread_data,
         is_tournament_chat_muted,
@@ -268,7 +269,11 @@ pub async fn get_messages_catalog_data() -> Result<MessagesCatalogData, ServerFn
     let games = get_game_channels_for_user(&mut conn, user_id)
         .await
         .map_err(|err| chat_unexpected_error("loading game conversations", err))?;
+    let announcement = get_latest_announcement(&mut conn)
+        .await
+        .map_err(|err| chat_unexpected_error("loading the latest announcement", err))?;
     let data = MessagesCatalogData {
+        announcement,
         dms,
         tournaments,
         games,

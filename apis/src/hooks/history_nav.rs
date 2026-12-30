@@ -11,6 +11,7 @@ use web_sys::{Element, KeyboardEvent};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnalysisHistoryNavigation {
     First,
+    Last,
     Next,
     Previous,
 }
@@ -27,6 +28,7 @@ impl AnalysisHistoryNavigation {
     fn target_node_id(self, analysis: AnalysisStore) -> Option<NodeId> {
         match self {
             Self::First => analysis.first_history_target_node_id(),
+            Self::Last => analysis.last_history_target_node_id(),
             Self::Next => analysis.next_history_target_node_id(),
             Self::Previous => analysis.previous_history_target_node_id(),
         }

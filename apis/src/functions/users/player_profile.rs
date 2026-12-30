@@ -3,7 +3,7 @@ use crate::common::UiError;
 use crate::security::csrf::CsrfClient;
 #[cfg(feature = "ssr")]
 use crate::{
-    common::FLAG_CODES,
+    common::is_profile_flag,
     functions::{auth::identity::uuid, db::pool},
 };
 #[cfg(feature = "ssr")]
@@ -74,10 +74,7 @@ pub async fn get_player_details(user_id: Uuid) -> Result<ProfileDetails, ServerF
 #[server(client = CsrfClient, protocol = crate::functions::rpc::BinaryRpc)]
 pub async fn set_profile_flag(flag: Option<String>) -> Result<Option<String>, ServerFnError> {
     let user_id = uuid().await?;
-    if flag
-        .as_deref()
-        .is_some_and(|code| !FLAG_CODES.contains(&code))
-    {
+    if flag.as_deref().is_some_and(|code| !is_profile_flag(code)) {
         return Err(ServerFnError::new(UiError::ProfileFlagInvalid.encode()));
     }
     let pool = pool().await?;

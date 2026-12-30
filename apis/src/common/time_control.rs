@@ -56,7 +56,7 @@ pub(crate) fn format_time_control(
     }
 }
 
-fn compact_realtime_clock(clock: RealtimeClock) -> String {
+pub(crate) fn compact_realtime_clock(clock: RealtimeClock) -> String {
     let seconds = clock.base_seconds.get();
     let base = if seconds.is_multiple_of(60) {
         (seconds / 60).to_string()

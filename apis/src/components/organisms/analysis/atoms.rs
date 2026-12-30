@@ -37,7 +37,9 @@ pub fn AnalysisHistoryControls(#[prop(optional)] compact: bool) -> impl IntoView
 }
 
 #[component]
-fn DeleteBranchButton() -> impl IntoView {
+pub fn DeleteBranchButton(
+    #[prop(default = "ui-board-nav-button")] class: &'static str,
+) -> impl IntoView {
     let i18n = use_i18n();
     let analysis = expect_context::<AnalysisContext>();
     let game_state = expect_context::<GameStateStore>();
@@ -87,7 +89,7 @@ fn DeleteBranchButton() -> impl IntoView {
 
     view! {
         <button
-            class="ui-board-nav-button"
+            class=class
             on:click=request_delete
             prop:disabled=is_disabled
             aria-label=move || t_string!(i18n, analysis.delete_branch)
@@ -100,7 +102,7 @@ fn DeleteBranchButton() -> impl IntoView {
                 dialog_el=dialog_ref
                 aria_label=move || t_string!(i18n, analysis.delete_analysis_branch)
             >
-                <div class="px-5 pb-5 space-y-4 w-80 max-w-[calc(100vw-2rem)]">
+                <div class="px-5 pb-5 space-y-4 w-80 hg-skin max-w-[calc(100vw-2rem)]">
                     <div>
                         <h2 class="text-lg font-bold text-gray-900 dark:text-gray-100">
                             {move || t_string!(i18n, analysis.delete_this_branch)}
@@ -137,12 +139,14 @@ fn HistoryButton(action: HistoryNavigation) -> impl IntoView {
     let game_state = expect_context::<GameStateStore>();
     let icon = match action {
         HistoryNavigation::First => icondata_ai::AiFastBackwardFilled,
+        HistoryNavigation::Last => icondata_ai::AiFastForwardFilled,
         HistoryNavigation::Next => icondata_ai::AiStepForwardFilled,
         HistoryNavigation::Previous => icondata_ai::AiStepBackwardFilled,
     };
 
     let label = move || match action {
         HistoryNavigation::First => t_string!(i18n, game.history_navigation.first),
+        HistoryNavigation::Last => t_string!(i18n, game.history_navigation.last),
         HistoryNavigation::Previous => t_string!(i18n, game.history_navigation.previous),
         HistoryNavigation::Next => t_string!(i18n, game.history_navigation.next),
     };

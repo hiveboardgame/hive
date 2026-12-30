@@ -60,7 +60,10 @@ pub fn AnnotationToolbar(annotations: AnnotationsSignal) -> impl IntoView {
     let quick_draw = annotations.quick_draw;
     view! {
         <Show when=move || mode.get() || quick_draw.get()>
-            <div class="flex absolute bottom-2 left-1/2 z-20 gap-1 items-center p-1 rounded-lg border ring-1 shadow-lg -translate-x-1/2 select-none border-black/10 bg-even-light/95 ring-black/5 backdrop-blur dark:border-white/10 dark:bg-surface-panel/95 dark:ring-white/10">
+            <div
+                data-annotation-toolbar
+                class="flex absolute bottom-2 left-1/2 z-20 gap-1 items-center p-1 rounded-lg border ring-1 shadow-lg -translate-x-1/2 select-none border-black/10 bg-even-light/95 ring-black/5 backdrop-blur dark:border-white/10 dark:bg-surface-panel/95 dark:ring-white/10"
+            >
                 <div class="flex gap-1 items-center">
                     {AnnotationColor::all()
                         .into_iter()
@@ -107,6 +110,8 @@ fn color_hint(i18n: I18nContext<Locale, I18nKeys>, color: AnnotationColor) -> St
         AnnotationColor::Black => t_string!(i18n, analysis.black_alt).to_string(),
         AnnotationColor::Red => t_string!(i18n, analysis.red_ctrl_alt).to_string(),
         AnnotationColor::Green => t_string!(i18n, analysis.green_meta).to_string(),
+        AnnotationColor::Orange => "Orange".to_string(),
+        AnnotationColor::Grey => "Grey".to_string(),
     }
 }
 
@@ -166,6 +171,8 @@ fn shape_glyph(shape: MarkerShape) -> &'static str {
     match shape {
         MarkerShape::Circle => "●",
         MarkerShape::Cross => "✕",
+        MarkerShape::Ring | MarkerShape::ThinRing => "⬡",
+        MarkerShape::Grid => "⬡",
     }
 }
 
@@ -173,5 +180,7 @@ fn shape_title(i18n: I18nContext<Locale, I18nKeys>, shape: MarkerShape) -> Strin
     match shape {
         MarkerShape::Circle => t_string!(i18n, analysis.circle_w).to_string(),
         MarkerShape::Cross => t_string!(i18n, analysis.cross_e).to_string(),
+        MarkerShape::Ring | MarkerShape::ThinRing => "Ring".to_string(),
+        MarkerShape::Grid => "Grid".to_string(),
     }
 }

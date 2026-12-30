@@ -52,6 +52,7 @@ pub fn DarkModeToggle(variant: DarkModeToggleVariant) -> impl IntoView {
         set_cookie.update(|c| {
             if let Some(cookie) = c {
                 cookie.prefers_dark = !cookie.prefers_dark;
+                cookie.follow_system_theme = false;
             }
         });
     };

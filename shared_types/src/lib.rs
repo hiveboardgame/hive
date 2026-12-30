@@ -63,12 +63,14 @@ pub use games_query_options::{
 };
 pub use leaderboard_kind::LeaderboardKind;
 pub use messages_hub::{
+    Announcement,
     ChatInboxSnapshot,
     DmConversation,
     GameChannel,
     MessagesCatalogData,
     TournamentChannel,
     MESSAGES_HUB_SECTION_LIMIT,
+    MESSAGE_PREVIEW_CHARS,
 };
 pub use newtypes::{ApisId, ChallengeId, GameId, Password, TournamentId};
 pub use notification_category::NotificationCategory;

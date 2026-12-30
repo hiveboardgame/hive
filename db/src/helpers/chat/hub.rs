@@ -6,6 +6,7 @@ use diesel::{
 };
 use diesel_async::RunQueryDsl;
 use shared_types::{
+    Announcement,
     ConversationKey,
     ConversationUnreadState,
     DmConversation,
@@ -27,6 +28,8 @@ struct DmActivityRow {
     peer_deleted: bool,
     #[diesel(sql_type = BigInt)]
     last_message_id: i64,
+    #[diesel(sql_type = Text)]
+    preview: String,
 }
 
 #[derive(QueryableByName, Clone, Debug)]
@@ -37,6 +40,8 @@ struct TournamentActivityRow {
     name: String,
     #[diesel(sql_type = BigInt)]
     last_message_id: i64,
+    #[diesel(sql_type = Text)]
+    preview: String,
 }
 
 #[derive(QueryableByName, Clone, Debug)]
@@ -51,6 +56,8 @@ struct GameActivityRow {
     finished: bool,
     #[diesel(sql_type = BigInt)]
     last_message_id: i64,
+    #[diesel(sql_type = Text)]
+    preview: String,
 }
 
 #[derive(QueryableByName, Clone, Debug)]
@@ -187,6 +194,36 @@ pub async fn chat_inbox_unread_states(
         .collect::<Result<Vec<_>, DbError>>()
 }
 
+#[derive(QueryableByName)]
+struct AnnouncementRow {
+    #[diesel(sql_type = BigInt)]
+    last_message_id: i64,
+    #[diesel(sql_type = Text)]
+    preview: String,
+}
+
+pub async fn get_latest_announcement(
+    conn: &mut DbConn<'_>,
+) -> Result<Option<Announcement>, DbError> {
+    let rows: Vec<AnnouncementRow> = diesel::sql_query(
+        r#"
+        SELECT cm.id AS last_message_id, left(cm.body, 140) AS preview
+        FROM chat_messages cm
+        JOIN chat_channels c ON c.id = cm.channel_id
+        WHERE c.kind = 'global'
+        ORDER BY cm.id DESC
+        LIMIT 1
+        "#,
+    )
+    .load(conn)
+    .await
+    .map_err(DbError::from)?;
+    Ok(rows.into_iter().next().map(|row| Announcement {
+        last_message_id: row.last_message_id,
+        preview: row.preview,
+    }))
+}
+
 pub async fn get_dm_conversations_for_user(
     conn: &mut DbConn<'_>,
     user_id: Uuid,
@@ -208,10 +245,21 @@ pub async fn get_dm_conversations_for_user(
             SELECT
                 eligible.channel_id,
                 eligible.other_user_id,
-                latest.id AS last_message_id
+                latest.id AS last_message_id,
+                latest.preview
             FROM eligible
             JOIN LATERAL (
-                SELECT cm.id
+                SELECT
+                    cm.id,
+                    CASE
+                        WHEN EXISTS (
+                            SELECT 1
+                            FROM user_blocks block
+                            WHERE block.blocker_id = $1
+                                AND block.blocked_id = cm.sender_id
+                        ) THEN ''
+                        ELSE left(cm.body, 140)
+                    END AS preview
                 FROM chat_messages cm
                 WHERE cm.channel_id = eligible.channel_id
                 ORDER BY cm.id DESC
@@ -247,7 +295,8 @@ pub async fn get_dm_conversations_for_user(
             selected.other_user_id,
             peer.username,
             peer.deleted AS peer_deleted,
-            selected.last_message_id
+            selected.last_message_id,
+            selected.preview
         FROM selected
         JOIN users peer ON peer.id = selected.other_user_id
         ORDER BY selected.last_message_id DESC
@@ -266,6 +315,7 @@ pub async fn get_dm_conversations_for_user(
             username: row.username,
             peer_deleted: row.peer_deleted,
             last_message_id: row.last_message_id,
+            preview: row.preview,
         })
         .collect())
 }
@@ -300,10 +350,21 @@ pub async fn get_tournament_channels_for_user(
             SELECT
                 eligible.channel_id,
                 eligible.tournament_id,
-                latest.id AS last_message_id
+                latest.id AS last_message_id,
+                latest.preview
             FROM eligible
             JOIN LATERAL (
-                SELECT cm.id
+                SELECT
+                    cm.id,
+                    CASE
+                        WHEN EXISTS (
+                            SELECT 1
+                            FROM user_blocks block
+                            WHERE block.blocker_id = $1
+                                AND block.blocked_id = cm.sender_id
+                        ) THEN ''
+                        ELSE left(cm.body, 140)
+                    END AS preview
                 FROM chat_messages cm
                 WHERE cm.channel_id = eligible.channel_id
                 ORDER BY cm.id DESC
@@ -344,7 +405,8 @@ pub async fn get_tournament_channels_for_user(
         SELECT
             tournament.nanoid,
             tournament.name,
-            selected.last_message_id
+            selected.last_message_id,
+            selected.preview
         FROM selected
         JOIN tournaments tournament ON tournament.id = selected.tournament_id
         ORDER BY selected.last_message_id DESC
@@ -362,6 +424,7 @@ pub async fn get_tournament_channels_for_user(
             tournament_id: TournamentId(row.nanoid),
             name: row.name,
             last_message_id: row.last_message_id,
+            preview: row.preview,
         })
         .collect())
 }
@@ -396,10 +459,21 @@ pub async fn get_game_channels_for_user(
             SELECT
                 eligible.channel_id,
                 eligible.game_id,
-                latest.id AS last_message_id
+                latest.id AS last_message_id,
+                latest.preview
             FROM eligible
             JOIN LATERAL (
-                SELECT cm.id
+                SELECT
+                    cm.id,
+                    CASE
+                        WHEN EXISTS (
+                            SELECT 1
+                            FROM user_blocks block
+                            WHERE block.blocker_id = $1
+                                AND block.blocked_id = cm.sender_id
+                        ) THEN ''
+                        ELSE left(cm.body, 140)
+                    END AS preview
                 FROM chat_messages cm
                 WHERE cm.channel_id = eligible.channel_id
                 ORDER BY cm.id DESC
@@ -436,7 +510,8 @@ pub async fn get_game_channels_for_user(
             CASE WHEN white.deleted THEN $3 ELSE white.username END AS white_name,
             CASE WHEN black.deleted THEN $3 ELSE black.username END AS black_name,
             game.finished,
-            selected.last_message_id
+            selected.last_message_id,
+            selected.preview
         FROM selected
         JOIN games game ON game.id = selected.game_id
         JOIN users white ON white.id = game.white_id
@@ -458,6 +533,7 @@ pub async fn get_game_channels_for_user(
             label: format!("{} vs {}", row.white_name, row.black_name),
             finished: row.finished,
             last_message_id: row.last_message_id,
+            preview: row.preview,
         })
         .collect())
 }

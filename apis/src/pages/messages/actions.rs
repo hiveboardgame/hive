@@ -17,7 +17,8 @@ use super::message_game_href;
 
 const HEADER_ACTION_BUTTON_PRIMARY: &str =
     "no-link-style ui-button ui-button-secondary ui-button-sm";
-const MESSAGES_SUBHEADER_CLASS: &str = "flex shrink-0 items-center justify-between gap-3 border-b border-black/10 bg-light px-3 py-2.5 dark:border-white/10 dark:bg-surface-muted xs:px-4 xs:py-3";
+const MESSAGES_SUBHEADER_CLASS: &str =
+    "hg-skin flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-2";
 
 #[derive(Clone)]
 struct TournamentMuteRequest {
@@ -49,7 +50,10 @@ pub(super) fn DmActions(
                     view! {
                         <div class="flex flex-wrap gap-2 items-center">
                             <A href=profile_href attr:class=HEADER_ACTION_BUTTON_PRIMARY>
-                                {t!(i18n, messages.page.view_profile)}
+                                {move || {
+                                    t_string!(i18n, messages.page.view_profile)
+                                        .trim_end_matches(" ->")
+                                }}
                             </A>
                             <BlockToggleButton blocked_user_id=other_user_id />
                         </div>

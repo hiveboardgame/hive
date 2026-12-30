@@ -21,6 +21,7 @@ use crate::{
         PieceShadow,
         RenderLayer,
         RenderLayerKind,
+        ReserveLayout,
     },
 };
 use hive_lib::{Piece, Position};
@@ -37,8 +38,19 @@ pub fn HivegroundStacks(
     #[prop(optional)] show_count: Signal<bool>,
     #[prop(default = 1.0)] badge_scale: f32,
     #[prop(optional)] carries_flight: bool,
+    /// Set for a reserve, whose layout may pack the stacks.
+    #[prop(optional, into)]
+    layout: Option<ReserveLayout>,
 ) -> impl IntoView {
     let positions = stack_positions(model);
+    // A packed row is painted right to left, so that each piece lies over the next.
+    let painted = Signal::derive(move || {
+        let mut painted = positions.get();
+        if layout == Some(ReserveLayout::Overlapped) {
+            painted.reverse();
+        }
+        painted
+    });
     let layers_by_position = layers_by_position(model);
     let animation = interaction.animation();
     let layer = Memo::new(move |_| {
@@ -125,20 +137,23 @@ pub fn HivegroundStacks(
     view! {
         {carries_flight.then(|| view! { <FlyingOverlay animation paint cover /> })}
         <Show when=move || show_count.get()>
-            <StackCountHitAreas positions layers_by_position paint interaction badge_scale />
+            <StackCountHitAreas positions layers_by_position paint interaction badge_scale layout />
         </Show>
         {flyer_at(FlightLayer::UnderEveryStack)}
-        <For each=positions key=|position| *position let(position)>
+        <For each=painted key=|position| *position let(position)>
             {
                 let layers = layers_for_position(layers_by_position, position);
+                let shift = layout.map_or(0.0, |layout| layout.shift(position));
                 view! {
-                    <HivegroundStack position layers paint interaction />
+                    <g transform=(shift != 0.0).then(|| format!("translate({shift},0)"))>
+                        <HivegroundStack position layers paint interaction />
+                    </g>
                     {flyer_at(FlightLayer::Over(position))}
                 }
             }
         </For>
         <Show when=move || show_count.get()>
-            <StackCountBadges positions layers_by_position paint interaction badge_scale />
+            <StackCountBadges positions layers_by_position paint interaction badge_scale layout />
         </Show>
     }
 }
@@ -187,12 +202,13 @@ fn StackCountHitAreas(
     paint: Memo<HivegroundPaint>,
     interaction: HivegroundInteraction,
     badge_scale: f32,
+    layout: Option<ReserveLayout>,
 ) -> impl IntoView {
     view! {
         <For each=positions key=|position| *position let(position)>
             {
                 let layers = layers_for_position(layers_by_position, position);
-                view! { <StackCountHitArea position layers paint interaction badge_scale /> }
+                view! { <StackCountHitArea position layers paint interaction badge_scale layout /> }
             }
         </For>
     }
@@ -205,6 +221,7 @@ fn StackCountBadges(
     paint: Memo<HivegroundPaint>,
     interaction: HivegroundInteraction,
     badge_scale: f32,
+    layout: Option<ReserveLayout>,
 ) -> impl IntoView {
     view! {
         <For each=positions key=|position| *position let(position)>
@@ -218,6 +235,7 @@ fn StackCountBadges(
                         interaction
                         badge_scale
                         layers_by_position
+                        layout
                     />
                 }
             }

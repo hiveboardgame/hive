@@ -1,23 +1,20 @@
 use crate::{
-    common::ChallengeAction,
     components::{
         atoms::gc_button::{AcceptDenyGc, ConfirmButton},
         molecules::arena_game_follow_up::ArenaGameFollowUp,
     },
+    hooks::finished_game::{use_finished_game_actions, FinishedGameActions},
     i18n::*,
     providers::{
-        challenges::ChallengeStateSignal,
         game_state::{GameStateStore, GameStateStoreFields},
-        ApiRequestsProvider,
         AuthContext,
         AuthIdentity,
-        RealtimeGames,
     },
 };
-use hive_lib::{ColorChoice, GameControl};
+use hive_lib::GameControl;
 use leptos::{either::EitherOf4, prelude::*};
 use leptos_router::hooks::use_navigate;
-use shared_types::{tournament::Format, ChallengeDetails, ChallengeVisibility};
+use shared_types::tournament::Format;
 
 const FINISHED_GAME_BUTTON_CLASS: &str =
     "ui-button m-1 h-8 min-h-8 grow rounded px-2 py-1 leading-none";
@@ -27,7 +24,6 @@ pub fn ControlButtons() -> impl IntoView {
     let i18n = use_i18n();
     let game_state = expect_context::<GameStateStore>();
     let auth_context = expect_context::<AuthContext>();
-    let api = expect_context::<ApiRequestsProvider>().0;
     let identity = auth_context.identity;
     let user_id = move || {
         identity
@@ -94,138 +90,18 @@ pub fn ControlButtons() -> impl IntoView {
         _ => false,
     };
 
-    let realtime_games = expect_context::<RealtimeGames>();
-    let realtime_blocked = move || {
-        game_response.with(|game| {
-            game.as_ref()
-                .is_some_and(|game| realtime_games.blocks(game.time_mode))
-        })
-    };
-    let realtime_blocked_title =
-        move || realtime_blocked().then(|| t_string!(i18n, messages.errors.realtime_games_paused));
-
-    let new_opponent = move |_| {
-        let Some(details) = game_response.with_untracked(|game| {
-            let game = game.as_ref()?;
-            Some(ChallengeDetails {
-                rated: game.rated,
-                game_type: game.game_type,
-                visibility: ChallengeVisibility::Public,
-                opponent: None,
-                color_choice: ColorChoice::Random,
-                time_mode: game.time_mode,
-                time_base: game.time_base,
-                time_increment: game.time_increment,
-                band_upper: None,
-                band_lower: None,
-            })
-        }) else {
-            return;
-        };
-        let challenge_action = ChallengeAction::Create(details);
-        let api = api.get();
-        let navigate = leptos_router::hooks::use_navigate();
-        api.challenge(challenge_action);
-        navigate("/", Default::default());
-    };
-
-    let challenge_state = expect_context::<ChallengeStateSignal>();
-    let rematch_present = Memo::new(move |_| {
-        game_response.with(|game_response| {
-            let game_response = game_response.as_ref()?;
-            let game_type = game_response.game_type.to_string();
-            challenge_state.signal.with(|state| {
-                state
-                    .challenges
-                    .values()
-                    .find(|challenge| {
-                        challenge.visibility == ChallengeVisibility::Direct
-                            && challenge.opponent.as_ref().is_some_and(|opponent| {
-                                opponent.uid == game_response.black_player.uid
-                                    || opponent.uid == game_response.white_player.uid
-                            })
-                            && (challenge.challenger.uid == game_response.black_player.uid
-                                || challenge.challenger.uid == game_response.white_player.uid)
-                            && challenge.game_type == game_type
-                            && challenge.time_mode == game_response.time_mode
-                            && challenge.time_base == game_response.time_base
-                            && challenge.time_increment == game_response.time_increment
-                    })
-                    .map(|challenge| (challenge.challenge_id.clone(), challenge.challenger.uid))
-            })
-        })
-    });
-
-    let sent_challenge = move || {
-        rematch_present.with(|challenge| {
-            challenge
-                .as_ref()
-                .is_some_and(|(_, challenger_id)| *challenger_id == user_id())
-        })
-    };
-
-    let rematch_button_tone = move || {
-        rematch_present.with(|challenge| {
-            if challenge
-                .as_ref()
-                .is_some_and(|(_, challenger_id)| *challenger_id != user_id())
-            {
-                "ui-button-success"
-            } else {
-                "ui-button-primary"
-            }
-        })
-    };
-
-    let rematch_text = move || {
-        rematch_present.with(|challenge| {
-            if let Some((_, challenger_id)) = challenge {
-                if *challenger_id == user_id() {
-                    t_string!(i18n, game.rematch_sent)
-                } else {
-                    t_string!(i18n, common.accept)
-                }
-            } else {
-                t_string!(i18n, game.rematch)
-            }
-        })
-    };
-
-    let rematch = move |_| {
-        if let Some(challenge_id) =
-            rematch_present.with_untracked(|challenge| challenge.as_ref().map(|(id, _)| id.clone()))
-        {
-            let api = api.get();
-            api.challenge_accept(challenge_id);
-        } else if let Some(user_id) = identity.get_untracked().and_then(AuthIdentity::user_id) {
-            if let Some(details) = game_response.with_untracked(|game| {
-                let game = game.as_ref()?;
-                // TODO: color and opponent
-                let (color_choice, opponent) = if user_id == game.black_player.uid {
-                    (ColorChoice::White, Some(game.white_player.username.clone()))
-                } else if user_id == game.white_player.uid {
-                    (ColorChoice::Black, Some(game.black_player.username.clone()))
-                } else {
-                    unreachable!();
-                };
-                Some(ChallengeDetails {
-                    rated: game.rated,
-                    game_type: game.game_type,
-                    visibility: ChallengeVisibility::Direct,
-                    opponent,
-                    color_choice,
-                    time_mode: game.time_mode,
-                    time_base: game.time_base,
-                    time_increment: game.time_increment,
-                    band_upper: None,
-                    band_lower: None,
-                })
-            }) {
-                let challenge_action = ChallengeAction::Create(details);
-                let api = api.get();
-                api.challenge(challenge_action);
-            }
-        }
+    let FinishedGameActions {
+        rematch,
+        rematch_text,
+        rematch_offered_to_me,
+        rematch_sent,
+        new_opponent,
+        realtime_blocked,
+    } = use_finished_game_actions();
+    let realtime_blocked_title = move || {
+        realtime_blocked
+            .get()
+            .then(|| t_string!(i18n, messages.errors.realtime_games_paused))
     };
     // Remount account-specific actions when the game or signed-in account changes.
     let arena = Memo::new(move |_| {
@@ -244,20 +120,25 @@ pub fn ControlButtons() -> impl IntoView {
                 EitherOf4::B(view! {
                     <button
                         class=move || {
-                            format!("{} {}", FINISHED_GAME_BUTTON_CLASS, rematch_button_tone())
+                            let tone = if rematch_offered_to_me.get() {
+                                "ui-button-success"
+                            } else {
+                                "ui-button-primary"
+                            };
+                            format!("{FINISHED_GAME_BUTTON_CLASS} {tone}")
                         }
 
-                        prop:disabled=move || sent_challenge() || realtime_blocked()
+                        prop:disabled=move || rematch_sent.get() || realtime_blocked.get()
                         title=realtime_blocked_title
-                        on:click=rematch
+                        on:click=move |_| rematch.run(())
                     >
-                        {rematch_text}
+                        {move || rematch_text.get()}
                     </button>
                     <button
                         class=format!("{FINISHED_GAME_BUTTON_CLASS} ui-button-primary")
-                        prop:disabled=realtime_blocked
+                        prop:disabled=move || realtime_blocked.get()
                         title=realtime_blocked_title
-                        on:click=new_opponent
+                        on:click=move |_| new_opponent.run(())
                     >
                         New Game
                     </button>

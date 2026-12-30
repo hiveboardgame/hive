@@ -54,6 +54,7 @@ pub struct ReserveSlot {
     pub color: Color,
     single_row: Option<(Position, usize)>,
     double_row: Option<(Position, usize)>,
+    fixed_row: Option<(Position, usize)>,
 }
 
 impl ReserveSlot {
@@ -66,6 +67,7 @@ impl ReserveSlot {
             color: piece.color(),
             single_row: slot(ReserveLayout::SingleRow),
             double_row: slot(ReserveLayout::DoubleRow),
+            fixed_row: slot(ReserveLayout::FixedRow),
         }
     }
 
@@ -73,6 +75,7 @@ impl ReserveSlot {
         match layout {
             ReserveLayout::SingleRow => self.single_row,
             ReserveLayout::DoubleRow => self.double_row,
+            ReserveLayout::FixedRow | ReserveLayout::Overlapped => self.fixed_row,
         }
     }
 }

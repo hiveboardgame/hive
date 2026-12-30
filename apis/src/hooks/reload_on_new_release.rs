@@ -7,6 +7,9 @@ use web_sys::Response;
 
 const CLIENT_RELEASE: Option<&str> = option_env!("HIVE_RELEASE_SHA");
 
+#[derive(Clone, Copy)]
+pub struct UpdateAvailable(pub Signal<bool>);
+
 // A tab keeps running the bundle it loaded. After a deploy it reconnects to the new server; once
 // that server runs another release, the next navigation becomes a full load of the new one.
 pub fn use_reload_on_new_release() -> Signal<bool> {

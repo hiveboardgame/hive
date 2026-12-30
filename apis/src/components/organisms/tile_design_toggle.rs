@@ -1,62 +1,6 @@
-use crate::{common::TileDesign, i18n::*, providers::Config};
+use crate::{common::TileDesign, i18n::*};
 use leptos::prelude::*;
 use leptos_i18n::I18nContext;
-
-#[component]
-pub fn TileDesignToggle() -> impl IntoView {
-    let i18n = use_i18n();
-    view! {
-        <div class="flex flex-col gap-2">
-            <p class="ui-field-label">{t!(i18n, user_config.piece_style)}</p>
-            <p class="ui-warning-notice">
-                {move || t_string!(i18n, user_config.tile_design_browser_notice)}
-            </p>
-            <div class="ui-choice-group">
-                <TileDesignButton tile_design=TileDesign::Official />
-                <TileDesignButton tile_design=TileDesign::Flat />
-                <TileDesignButton tile_design=TileDesign::HighContrast />
-                <TileDesignButton tile_design=TileDesign::ThreeD />
-                <TileDesignButton tile_design=TileDesign::Community />
-                <TileDesignButton tile_design=TileDesign::Pride />
-                <TileDesignButton tile_design=TileDesign::Carbon />
-                <TileDesignButton tile_design=TileDesign::Carbon3D />
-                <TileDesignButton tile_design=TileDesign::Fantasy />
-            </div>
-            <p class="ui-field-helper">
-                {t!(
-                    i18n, user_config.fantasy_icon_credits,
-                    <credits_link> = <a class="ui-text-link" href="/assets/tiles/fantasy/CREDITS.txt" target="_blank" rel="noopener"/>,
-                    <license_link> = <a class="ui-text-link" href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="external noopener"/>
-                )}
-            </p>
-        </div>
-    }
-}
-
-#[component]
-pub fn TileDesignButton(tile_design: TileDesign) -> impl IntoView {
-    let tile_design = Signal::derive(move || tile_design.clone());
-    let Config(config, set_cookie) = expect_context();
-    let is_active = move || config().tile.design == tile_design();
-
-    view! {
-        <button
-            class="ui-choice ui-choice-tile"
-            class:ui-choice-active=is_active
-            class:ui-choice-inactive=move || !is_active()
-            on:click=move |_| {
-                set_cookie
-                    .update(|c| {
-                        if let Some(cookie) = c {
-                            cookie.tile.design = tile_design();
-                        }
-                    });
-            }
-        >
-            <TilePreview tile_design=tile_design() />
-        </button>
-    }
-}
 
 #[component]
 pub fn TilePreview(tile_design: TileDesign) -> impl IntoView {

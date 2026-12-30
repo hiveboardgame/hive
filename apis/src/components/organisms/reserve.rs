@@ -27,6 +27,8 @@ use leptos::{prelude::*, svg};
 pub use crate::hiveground::ReserveLayout as Alignment;
 
 pub const MOBILE_RESERVE_VIEWBOX: &str = "-42 -52 438 96";
+pub const FIXED_ROW_RESERVE_VIEWBOX: &str = "-40 -49 434 80";
+const OVERLAPPED_RESERVE_VIEWBOX: &str = "-30 -49 334 80";
 const SINGLE_ROW_RESERVE_VIEWBOX: &str = "-43 -55 453 100";
 const DOUBLE_ROW_RESERVE_VIEWBOX: &str = "-38 -55 256 180";
 pub const COMPACT_DOUBLE_ROW_RESERVE_VIEWBOX: &str = "-38 -44 256 124";
@@ -49,13 +51,20 @@ pub fn Reserve(
     let auth_context = expect_context::<AuthContext>();
     let config = expect_context::<Config>().0;
     let tile_opts = Signal::derive(move || config().tile);
-    let show_count = expect_context::<Config>().show_reserve_counts();
+    // The one-row reserves of the phone screens always count their pieces.
+    let show_count = if matches!(alignment, Alignment::FixedRow | Alignment::Overlapped) {
+        Signal::stored(true)
+    } else {
+        expect_context::<Config>().show_reserve_counts()
+    };
     let paint = Memo::new(move |_| tile_opts.with(HivegroundPaint::new));
     let (default_viewbox_str, viewbox_styles) = match alignment {
         Alignment::SingleRow => (
             SINGLE_ROW_RESERVE_VIEWBOX,
             "inline h-full max-h-[inherit] w-fit max-w-full",
         ),
+        Alignment::FixedRow => (FIXED_ROW_RESERVE_VIEWBOX, "w-full h-full"),
+        Alignment::Overlapped => (OVERLAPPED_RESERVE_VIEWBOX, "w-full h-full"),
         Alignment::DoubleRow => {
             if let Some(viewbox_str) = viewbox_str {
                 (viewbox_str, "")
@@ -72,7 +81,9 @@ pub fn Reserve(
         svg: svg_ref,
     });
     let badge_scale = match alignment {
-        Alignment::SingleRow => SINGLE_ROW_BADGE_SCALE,
+        Alignment::SingleRow | Alignment::FixedRow | Alignment::Overlapped => {
+            SINGLE_ROW_BADGE_SCALE
+        }
         Alignment::DoubleRow => 1.0,
     };
     let board_view = game_state.board_view();
@@ -151,7 +162,14 @@ pub fn Reserve(
                 viewBox=viewbox_str
                 xmlns="http://www.w3.org/2000/svg"
             >
-                <HivegroundStacks model=stacked_pieces paint interaction show_count badge_scale />
+                <HivegroundStacks
+                    model=stacked_pieces
+                    paint
+                    interaction
+                    show_count
+                    badge_scale
+                    layout=alignment
+                />
             </svg>
         </Show>
     }
@@ -189,8 +207,8 @@ mod tests {
     use crate::{
         common::{MoveInfo, SvgPos},
         components::molecules::hiveground_stack::{
+            badge_offset,
             BADGE_HALF_EXTENT,
-            BADGE_OFFSET_X,
             BADGE_OFFSET_Y,
         },
         hiveground::{ReserveInteractivity, ReserveRenderOptions},
@@ -202,8 +220,10 @@ mod tests {
         let windows = [
             (Alignment::SingleRow, SINGLE_ROW_RESERVE_VIEWBOX),
             (Alignment::SingleRow, MOBILE_RESERVE_VIEWBOX),
+            (Alignment::FixedRow, FIXED_ROW_RESERVE_VIEWBOX),
             (Alignment::DoubleRow, DOUBLE_ROW_RESERVE_VIEWBOX),
             (Alignment::DoubleRow, COMPACT_DOUBLE_ROW_RESERVE_VIEWBOX),
+            (Alignment::Overlapped, OVERLAPPED_RESERVE_VIEWBOX),
         ];
         let state = State::new(GameType::MLP, false);
         for (alignment, viewbox) in windows {
@@ -211,10 +231,12 @@ mod tests {
                 .split(' ')
                 .map(|part| part.parse::<f32>().expect("viewbox number"))
                 .collect::<Vec<_>>();
-            let (left, top) = (bounds[0], bounds[1]);
+            let (left, top, right) = (bounds[0], bounds[1], bounds[0] + bounds[2]);
             let half_extent = BADGE_HALF_EXTENT
                 * match alignment {
-                    Alignment::SingleRow => SINGLE_ROW_BADGE_SCALE,
+                    Alignment::SingleRow | Alignment::FixedRow | Alignment::Overlapped => {
+                        SINGLE_ROW_BADGE_SCALE
+                    }
                     Alignment::DoubleRow => 1.0,
                 };
             let model = build_reserve_render_model(
@@ -242,9 +264,12 @@ mod tests {
                     .unwrap_or(0);
                 for three_d in [false, true] {
                     let (x, y) = SvgPos::center_for_level(stack.position, level, three_d);
-                    let badge_left = x + BADGE_OFFSET_X - half_extent;
+                    let (offset_x, _) = badge_offset(alignment);
+                    let badge_x = x + alignment.shift(stack.position) + offset_x;
+                    let badge_left = badge_x - half_extent;
                     let badge_top = y + BADGE_OFFSET_Y - half_extent;
                     assert!(badge_left >= left, "{viewbox}: left {badge_left}");
+                    assert!(badge_x + half_extent <= right, "{viewbox}: right {badge_x}");
                     assert!(badge_top >= top, "{viewbox}: top {badge_top}");
                 }
             }

@@ -12,7 +12,7 @@ use crate::{
                 GameDetailsPanel,
                 VariationList,
             },
-            board::Board,
+            board::{Board, BoardRecenter},
             reserve::{Alignment, Reserve, MOBILE_RESERVE_VIEWBOX},
         },
     },
@@ -29,6 +29,7 @@ use crate::{
         AuthIdentity,
         Config,
     },
+    redesign::sections::analysis_board::AnalysisBoard,
     responses::GameResponse,
 };
 use hive_lib::{Color, GameStatus, GameType};
@@ -159,7 +160,10 @@ fn Analysis(route: AnalysisRoute) -> impl IntoView {
             .and_then(|s| s.parse::<usize>().ok())
     });
     let uhp_string = Memo::new(move |_| queries.get().get("uhp"));
-    let vertical = expect_context::<OrientationSignal>().orientation_vertical;
+    let orientation = expect_context::<OrientationSignal>();
+    let vertical = orientation.orientation_vertical;
+    let phone = orientation.phone;
+    provide_context(BoardRecenter(Trigger::new()));
     let state = game_state.state();
     let turn_color = Memo::new(move |_| state.with(|state| state.turn_color));
     let mobile_bottom_color = RwSignal::new(turn_color.get_untracked());
@@ -466,6 +470,12 @@ fn Analysis(route: AnalysisRoute) -> impl IntoView {
             <Suspense fallback=move || {
                 view! {
                     <div class="flex col-span-full row-span-full justify-center items-center p-4 min-h-[calc(100dvh-2.5rem)]">
+                        <a
+                            href="/"
+                            class="hidden absolute top-2 left-2 max-sm:portrait:block ui-button ui-button-secondary ui-button-sm no-link-style"
+                        >
+                            {t!(i18n, redesign.board.back)}
+                        </a>
                         <div class="max-w-md ui-empty-state" role="status">
                             <div class="text-sm font-bold text-gray-800 dark:text-gray-100">
                                 {t!(i18n, common.loading)}
@@ -492,6 +502,13 @@ fn Analysis(route: AnalysisRoute) -> impl IntoView {
                         };
                         view! {
                             <div class="flex col-span-full row-span-full justify-center items-center p-4 min-h-[calc(100dvh-2.5rem)]">
+                                // Phones have no header on this page, so this is the way out.
+                                <a
+                                    href="/"
+                                    class="hidden absolute top-2 left-2 max-sm:portrait:block ui-button ui-button-secondary ui-button-sm no-link-style"
+                                >
+                                    {t!(i18n, redesign.board.back)}
+                                </a>
                                 <div class="max-w-md ui-empty-state" role="status">
                                     <div class="text-sm font-bold text-gray-800 dark:text-gray-100">
                                         {title}
@@ -521,44 +538,57 @@ fn Analysis(route: AnalysisRoute) -> impl IntoView {
                         children=move |_| {
                             view! {
                                 <Show
-                                    when=vertical
+                                    when=move || phone.get()
                                     fallback=move || {
                                         view! {
-                                            // Board colour only behind the board and side column, reaching
-                                            // into the page's right padding so the grid has no seam there.
-                                            <div
-                                                class="col-span-full col-start-1 row-span-full row-start-1 -mr-1"
-                                                style=board_background
-                                            />
-                                            <div class="grid relative grid-cols-8 col-span-8 col-start-1 grid-rows-6 row-span-6 row-start-1 min-w-0 min-h-0">
-                                                <Board
+                                            <Show
+                                                when=vertical
+                                                fallback=move || {
+                                                    view! {
+                                                        // Board colour only behind the board and side column, reaching
+                                                        // into the page's right padding so the grid has no seam there.
+                                                        <div
+                                                            class="col-span-full col-start-1 row-span-full row-start-1 -mr-1"
+                                                            style=board_background
+                                                        />
+                                                        <div class="grid relative grid-cols-8 col-span-8 col-start-1 grid-rows-6 row-span-6 row-start-1 min-w-0 min-h-0">
+                                                            <Board
+                                                                interaction=hiveground_interaction
+                                                                history_board
+                                                                grid_extends_right=true
+                                                            />
+                                                            <VariationList extend_tw_classes="absolute left-1 top-1 z-20" />
+                                                        </div>
+                                                        <div class="flex flex-col col-span-2 col-start-9 row-span-6 row-start-1 gap-2 my-1 mr-1 min-h-0">
+                                                            <GameDetailsPanel />
+                                                            <AnalysisSidebar
+                                                                interaction=hiveground_interaction
+                                                                history_board
+                                                            />
+                                                        </div>
+                                                    }
+                                                }
+                                            >
+                                                <div class="flex flex-col min-h-0 h-[calc(100svh-2.5rem)]">
+                                                    {mobile_player_panel(Color::White)}
+                                                    <div class="flex relative min-h-0 grow">
+                                                        <Board interaction=hiveground_interaction history_board />
+                                                        <VariationList extend_tw_classes="absolute left-1 top-1 z-20" />
+                                                    </div> {mobile_player_panel(Color::Black)}
+                                                    <div class="order-2 shrink-0 ui-board-reserve">
+                                                        <AnalysisMobileHistoryControls />
+                                                    </div>
+                                                </div>
+                                                <AnalysisMobileTabs
                                                     interaction=hiveground_interaction
                                                     history_board
-                                                    grid_extends_right=true
                                                 />
-                                                <VariationList extend_tw_classes="absolute left-1 top-1 z-20" />
-                                            </div>
-                                            <div class="flex flex-col col-span-2 col-start-9 row-span-6 row-start-1 gap-2 my-1 mr-1 min-h-0">
-                                                <GameDetailsPanel />
-                                                <AnalysisSidebar
-                                                    interaction=hiveground_interaction
-                                                    history_board
-                                                />
-                                            </div>
+                                            </Show>
                                         }
                                     }
                                 >
-                                    <div class="flex flex-col min-h-0 h-[calc(100svh-2.5rem)]">
-                                        {mobile_player_panel(Color::White)}
-                                        <div class="flex relative min-h-0 grow">
-                                            <Board interaction=hiveground_interaction history_board />
-                                            <VariationList extend_tw_classes="absolute left-1 top-1 z-20" />
-                                        </div> {mobile_player_panel(Color::Black)}
-                                        <div class="order-2 shrink-0 ui-board-reserve">
-                                            <AnalysisMobileHistoryControls />
-                                        </div>
-                                    </div>
-                                    <AnalysisMobileTabs
+                                    <AnalysisBoard
+                                        bottom_color=mobile_bottom_color
                                         interaction=hiveground_interaction
                                         history_board
                                     />

@@ -5,9 +5,13 @@ use crate::{
     security::csrf::ActionForm,
 };
 use leptos::{prelude::*, task::spawn_local};
+use leptos_icons::Icon;
 
 #[component]
-pub fn Logout() -> impl IntoView {
+pub fn Logout(
+    #[prop(optional)] class: Option<&'static str>,
+    #[prop(optional)] icon: bool,
+) -> impl IntoView {
     let auth_context = expect_context::<AuthContext>();
     let mut online_users = expect_context::<OnlineUsersSignal>();
     let i18n = use_i18n();
@@ -36,9 +40,13 @@ pub fn Logout() -> impl IntoView {
                     spawn_local(async { pwa::clear_local_subscription().await });
                 }
 
-                class="ui-dropdown-link ui-dropdown-link-danger"
+                class=class.unwrap_or("ui-dropdown-link ui-dropdown-link-danger")
                 type="submit"
             >
+                {icon
+                    .then(|| {
+                        view! { <Icon icon=icondata_lu::LuLogOut attr:class="size-4 shrink-0" /> }
+                    })}
                 {t!(i18n, header.user_menu.logout)}
             </button>
         </ActionForm>

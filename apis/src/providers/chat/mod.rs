@@ -37,6 +37,7 @@ struct VisibleChannelOwner {
 pub(crate) struct CatalogActivity {
     pub(crate) key: ConversationKey,
     pub(crate) message_id: i64,
+    pub(crate) preview: String,
 }
 
 #[derive(Clone)]

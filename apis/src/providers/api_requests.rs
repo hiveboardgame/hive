@@ -39,7 +39,7 @@ impl ApiRequests {
         self.websocket.send(&msg);
         let mut games = expect_context::<GamesSignal>();
         // TODO: fix this so that it just removes from next_games games.remove_from_next_games(&game_id);
-        games.own_games_remove(&game_id);
+        games.own_games_move_sent(&game_id);
     }
 
     pub fn game_control(&self, game_id: GameId, gc: GameControl) {

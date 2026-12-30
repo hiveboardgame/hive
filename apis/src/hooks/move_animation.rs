@@ -605,11 +605,12 @@ fn reserve_anchor(
         }
     };
     let (position, level) = slot.in_layout(layout)?;
+    let (x, y) = SvgPos::center_for_level(position, level, three_d);
     Some(ReserveAnchor {
         end: slot.end,
         live,
         last_seen,
-        local: SvgPos::center_for_level(position, level, three_d),
+        local: (x + layout.shift(position), y),
         shadow: shadow_at(level),
     })
 }

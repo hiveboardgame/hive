@@ -13,7 +13,7 @@ use crate::{
             user_with_rating::UserWithRating,
         },
         organisms::{
-            board::Board,
+            board::{Board, BoardRecenter},
             display_timer::{DisplayTimer, Placement},
             reserve::{Alignment, Reserve, MOBILE_RESERVE_VIEWBOX},
             side_board::{move_query_signal, SideboardTabs, TabView},
@@ -39,6 +39,7 @@ use crate::{
         Sounds,
         UpdateNotifier,
     },
+    redesign::sections::play_board::PlayBoard,
 };
 use futures_util::future::{AbortHandle, Abortable};
 use hive_lib::{Board as HiveBoard, Color, GameControl, GameStatus, Turn};
@@ -54,6 +55,8 @@ pub fn Play() -> impl IntoView {
     let game_state = expect_context::<GameStateStore>();
     let orientation_signal = expect_context::<OrientationSignal>();
     let vertical = orientation_signal.orientation_vertical;
+    let phone = orientation_signal.phone;
+    provide_context(BoardRecenter(Trigger::new()));
     let height_lock = orientation_signal.height_lock;
     let auth_context = expect_context::<AuthContext>();
     let config = expect_context::<Config>().0;
@@ -436,32 +439,56 @@ pub fn Play() -> impl IntoView {
                 style=parent_container_background
             >
                 <Show
-                    when=vertical
+                    when=move || phone.get()
                     fallback=move || {
                         view! {
-                            <HorizontalLayout
-                                show_board
-                                player_color
-                                user_is_player
-                                game_id
-                                white_and_black_ids
-                                interaction=hiveground_interaction
-                                tab
-                                history_board
-                            />
+                            <Show
+                                when=vertical
+                                fallback=move || {
+                                    view! {
+                                        <HorizontalLayout
+                                            show_board
+                                            player_color
+                                            user_is_player
+                                            game_id
+                                            white_and_black_ids
+                                            interaction=hiveground_interaction
+                                            tab
+                                            history_board
+                                        />
+                                    }
+                                }
+                            >
+                                <VerticalLayout
+                                    show_board
+                                    player_color
+                                    user_is_player
+                                    game_id
+                                    white_and_black_ids
+                                    interaction=hiveground_interaction
+                                    history_board
+                                />
+
+                            </Show>
                         }
                     }
                 >
-                    <VerticalLayout
-                        show_board
+                    <PlayBoard
                         player_color
                         user_is_player
-                        game_id
-                        white_and_black_ids
                         interaction=hiveground_interaction
                         history_board
-                    />
-
+                    >
+                        <BoardOrUnstarted
+                            show_board
+                            user_is_player
+                            game_id
+                            white_and_black_ids
+                            interaction=hiveground_interaction
+                            history_board
+                            deadline_elsewhere=true
+                        />
+                    </PlayBoard>
                 </Show>
             </div>
         </div>
@@ -472,6 +499,7 @@ pub fn Play() -> impl IntoView {
 fn BoardOrUnstarted(
     show_board: Signal<bool>,
     #[prop(optional)] grid_extends_right: bool,
+    #[prop(optional)] deadline_elsewhere: bool,
     user_is_player: Signal<bool>,
     white_and_black_ids: Signal<(Option<Uuid>, Option<Uuid>)>,
     game_id: Memo<GameId>,
@@ -494,7 +522,12 @@ fn BoardOrUnstarted(
             }
         >
             <Board interaction history_board grid_extends_right>
-                <ArenaOpeningDeadline class="absolute bottom-2 left-1/2 z-20 w-max rounded-md -translate-x-1/2 max-w-[90%]" />
+                {(!deadline_elsewhere)
+                    .then(|| {
+                        view! {
+                            <ArenaOpeningDeadline class="absolute bottom-2 left-1/2 z-20 w-max rounded-md -translate-x-1/2 max-w-[90%]" />
+                        }
+                    })}
             </Board>
         </Show>
     }

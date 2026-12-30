@@ -1,4 +1,4 @@
-/// ISO 3166-1 alpha-2 codes accepted for profile flags.
+// ISO 3166-1 alpha-2, plus XK for Kosovo.
 pub const FLAG_CODES: &[&str] = &[
     "AD", "AE", "AF", "AG", "AI", "AL", "AM", "AO", "AQ", "AR", "AS", "AT", "AU", "AW", "AX", "AZ",
     "BA", "BB", "BD", "BE", "BF", "BG", "BH", "BI", "BJ", "BL", "BM", "BN", "BO", "BQ", "BR", "BS",
@@ -15,8 +15,16 @@ pub const FLAG_CODES: &[&str] = &[
     "SA", "SB", "SC", "SD", "SE", "SG", "SH", "SI", "SJ", "SK", "SL", "SM", "SN", "SO", "SR", "SS",
     "ST", "SV", "SX", "SY", "SZ", "TC", "TD", "TF", "TG", "TH", "TJ", "TK", "TL", "TM", "TN", "TO",
     "TR", "TT", "TV", "TW", "TZ", "UA", "UG", "UM", "US", "UY", "UZ", "VA", "VC", "VE", "VG", "VI",
-    "VN", "VU", "WF", "WS", "YE", "YT", "ZA", "ZM", "ZW",
+    "VN", "VU", "WF", "WS", "XK", "YE", "YT", "ZA", "ZM", "ZW",
 ];
+
+// Flags without an emoji in the bundled font, drawn from assets/redesign/flags.
+pub const EXTRA_FLAGS: &[&str] = &["rainbow", "transgender", "black", "pirate", "chequered"];
+
+#[cfg(any(feature = "ssr", test))]
+pub fn is_profile_flag(code: &str) -> bool {
+    FLAG_CODES.contains(&code) || EXTRA_FLAGS.contains(&code)
+}
 
 pub fn flag_emoji(code: &str) -> Option<String> {
     if !FLAG_CODES.contains(&code) {
@@ -35,8 +43,14 @@ mod tests {
     fn only_catalog_flags_can_be_rendered() {
         assert_eq!(flag_emoji("GB").as_deref(), Some("🇬🇧"));
         assert_eq!(flag_emoji("IT").as_deref(), Some("🇮🇹"));
+        assert_eq!(flag_emoji("XK").as_deref(), Some("🇽🇰"));
+        for extra in EXTRA_FLAGS {
+            assert!(is_profile_flag(extra));
+            assert_eq!(flag_emoji(extra), None);
+        }
         for invalid in ["", "gb", "ZZ", "GBR", "🇬🇧", "<script>"] {
             assert_eq!(flag_emoji(invalid), None);
+            assert!(!is_profile_flag(invalid));
         }
     }
 }

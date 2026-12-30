@@ -3,7 +3,7 @@ use crate::{
     components::atoms::piece::PieceGlyph,
     providers::Config,
 };
-use hive_lib::{Piece, Position};
+use hive_lib::{Color, Piece, Position};
 use leptos::prelude::*;
 
 /// A small standalone tile icon for a single piece, rendered with the user's current tile design.
@@ -23,5 +23,14 @@ pub fn BugTile(piece: Piece) -> impl IntoView {
         >
             <PieceGlyph position=Position::new(0, 0) level=Signal::derive(|| 0) paint />
         </svg>
+    }
+}
+
+/// A light edge for black pieces, which otherwise vanish on a dark ground.
+pub fn piece_rim(piece: Piece) -> &'static str {
+    if piece.color() == Color::Black {
+        "flex drop-shadow-[0_0_2px_rgb(255_255_255/0.6)]"
+    } else {
+        "flex"
     }
 }

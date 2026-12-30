@@ -51,6 +51,7 @@ jsonwebtoken = { workspace = true, optional = true }
 leptos = { workspace = true }
 leptos-use = { workspace = true, features = [
   "on_click_outside",
+  "storage",
   "use_broadcast_channel",
   "use_cookie",
   "use_document",
@@ -60,8 +61,10 @@ leptos-use = { workspace = true, features = [
   "use_event_listener",
   "use_infinite_scroll",
   "use_intersection_observer",
+  "use_interval",
   "use_interval_fn",
   "use_media_query",
+  "use_preferred_dark",
   "use_prefers_reduced_motion",
   "use_raf_fn",
   "use_resize_observer",
@@ -105,6 +108,7 @@ thiserror = { workspace = true }
 tokio = { workspace = true, optional = true }
 tokio-util = { workspace = true, optional = true }
 tournamint = { workspace = true, features = ["serde"] }
+tw_merge = { workspace = true }
 uuid = { workspace = true }
 walkdir = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true }

@@ -1,0 +1,263 @@
+{
+    "nav": {
+        "label": "Main",
+        "my_games": "My Games"
+    },
+    "not_available": {
+        "body": "This part of the new design isn't ready yet."
+    },
+    "sections": {
+        "ongoing_games": "My Ongoing Games",
+        "open_challenges": "Open Challenges",
+        "live_games": "Live Games"
+    },
+    "empty": {
+        "open_challenges": "No open challenges. Create a game to get started.",
+        "filtered": "No challenges match your filters.",
+        "filtered_games": "No live games match your filters."
+    },
+    "waiting": "Waiting",
+    "color_to_move": "{{color}} to move",
+    "new_game": {
+        "time_control": "Time control",
+        "create": "Create Game",
+        "custom": "Custom Game",
+        "time_hint": "Choose the starting time and increment.",
+        "friend": "Play a friend",
+        "created": "Your game has been created.",
+        "title": "New Game",
+        "play_bot": "Play Bot"
+    },
+    "challenge": {
+        "yours": "Your challenge",
+        "log_in": "Log in to accept",
+        "accept_question": "Accept challenge from {{name}}?"
+    },
+    "footer_legal": "Legal",
+    "page_of_pages": "{{page}} of {{pages}}",
+    "chip_info": {
+        "full": "Includes all expansions: Mosquito, Lady Bug, and Pill Bug.",
+        "basic": "Without the Mosquito, Lady Bug and Pill Bug.",
+        "rated": "Affects your rating.",
+        "casual": "Does not affect your rating."
+    },
+    "duration": {
+        "minutes_seconds": "{{minutes}} min {{seconds}} sec",
+        "hours_minutes": "{{hours}}h {{minutes}}m",
+        "days_hours": "{{days}}d {{hours}}h"
+    },
+    "settings": {
+        "title": "Game Settings",
+        "variant": "Variant",
+        "variant_hint": "Choose between full and basic. Basic is a game without Mosquito, Lady Bug and the Pill Bug.",
+        "mode": "Mode",
+        "mode_hint": "Choose between rated and casual game. Casual game won't affect your rating.",
+        "opponent_rating": "Opponent Rating",
+        "opponent_hint": "Tap either end to adjust the range."
+    },
+    "controls": {
+        "sort": "Sort",
+        "filter": "Filter",
+        "reset": "Reset",
+        "apply": "Apply"
+    },
+    "sort": {
+        "ascending": "ascending",
+        "descending": "descending",
+        "created": "Game created",
+        "time": "Game time",
+        "opponent_rating": "Opponent rating",
+        "players_rating": "Players' rating",
+        "rated_first": "Rated first",
+        "full_first": "Full first",
+        "humans_first": "Human vs human first",
+        "my_turn_first": "My turn first",
+        "least_time_first": "Least time left first",
+        "against_humans_first": "Against humans first"
+    },
+    "filter": {
+        "players": "Players",
+        "human_vs_human": "Human vs human",
+        "human_vs_bot": "Human vs bot",
+        "bot_vs_bot": "Bot vs bot",
+        "variant": "Variant",
+        "mode": "Mode",
+        "time": "Time",
+        "custom": "Custom",
+        "opponent_rating": "Opponent rating",
+        "players_rating": "Players' rating"
+    },
+    "menu": {
+        "language": "Language",
+        "open": "Menu",
+        "theme": "Theme",
+        "theme_light": "Light",
+        "theme_dark": "Dark",
+        "theme_system": "Follow system",
+        "settings": "Settings",
+        "about": "About",
+        "incognito": "Incognito"
+    },
+    "profile": {
+        "tabs": "Profile sections",
+        "add_bio": "Add bio",
+        "location_soon": "Location: coming soon",
+        "offline_soon": "Offline games: coming soon",
+        "win": "Wins",
+        "loss": "Losses",
+        "draw": "Draws",
+        "total": "Total",
+        "win_rate": "Win rate",
+        "rating": "Rating",
+        "ratings": "Ratings",
+        "bio": "Bio",
+        "edit": "Edit"
+    },
+    "flag": {
+        "remove": "Remove flag",
+        "rainbow": "Rainbow",
+        "transgender": "Transgender",
+        "black": "Black flag",
+        "pirate": "Pirate",
+        "chequered": "Chequered"
+    },
+    "messages": {
+        "kind_dm": "DM",
+        "kind_game": "Game",
+        "kind_tournament": "Tournament",
+        "kind_announcement": "Announcement",
+        "unread_first": "Unread first",
+        "newest_first": "Newest first",
+        "dms_first": "DMs first",
+        "games_first": "Games first",
+        "tournaments_first": "Tournaments first",
+        "announcements_first": "Announcements first",
+        "empty": "No conversations match your filters.",
+        "back": "Back",
+        "search": "Search...",
+        "select": "Select conversation",
+        "more": "More",
+        "mark_read": "Mark Read",
+        "delete_soon": "Delete: coming soon"
+    },
+    "settings_page": {
+        "title": "Settings",
+        "account": "Account",
+        "game": "Game",
+        "notifications": "Notifications",
+        "show_password": "Show password",
+        "hide_password": "Hide password",
+        "current_password_hint": "Enter current password...",
+        "new_password_hint": "Enter new password...",
+        "auto_confirm": "Auto-Confirm Open Challenges",
+        "move_confirm": "Move confirmation",
+        "takebacks": "Takebacks",
+        "sound": "Sound",
+        "animations": "Animations",
+        "theme": "Theme",
+        "enabled": "enabled",
+        "push": "Push Notifications",
+        "discord": "Discord Server Notifications",
+        "devices": "My devices",
+        "current": "current",
+        "test": "Send a test notification",
+        "preferences": "Preferences",
+        "discord_body": "Allow the Discord bot to send you notifications.",
+        "discord_off": "Deauthorize the bot inside the Discord app.",
+        "tiles": "Tiles",
+        "background": "Background",
+        "miscellaneous": "Miscellaneous",
+        "apply": "Apply",
+        "color_scheme": "Color scheme",
+        "push_body": "Get notified about your games on this device. Choose what for below.",
+        "counts_on_phone": "The phone board always shows the counts."
+    },
+    "board": {
+        "back": "Back",
+        "more": "More",
+        "chat": "Chat",
+        "recenter": "Centre the board",
+        "mode": "Mode",
+        "mode_analysis": "Analysis",
+        "mode_play": "Play",
+        "mode_locked": "During live games Analysis Mode is disabled.",
+        "section_board": "Board",
+        "section_actions": "Actions",
+        "grid": "Grid",
+        "sound": "Sound",
+        "animations": "Animations",
+        "move_navigation": "Move Navigation",
+        "annotations": "Annotations",
+        "flip": "Flip",
+        "tap_again": "Tap again to confirm",
+        "result": "Result",
+        "chat_unread": "Chat, unread messages",
+        "draw_offered": "Draw offered",
+        "takeback_requested": "Takeback requested"
+    },
+    "game_ended": {
+        "title": "Game Ended",
+        "good_moves": "Good moves",
+        "great_moves": "Great moves",
+        "mistakes": "Mistakes",
+        "blunders": "Blunders",
+        "soon": "Move quality is coming soon.",
+        "save": "Save",
+        "analyze": "Analyze",
+        "view_tournament": "View tournament",
+        "accept_rematch": "Accept rematch"
+    },
+    "soon": "Coming soon",
+    "analysis": {
+        "explorer": "Move Explorer",
+        "branches": "Branches",
+        "new_game": "New Game",
+        "add": "Add",
+        "add_soon": "This button is not implemented yet.",
+        "collapse": "Hide move list",
+        "expand": "Show move list",
+        "move_list": "Move list",
+        "all_moves": "All moves",
+        "save": "Save JSON",
+        "download": "Save PGN"
+    },
+    "support": {
+        "title": "Support us",
+        "donate_title": "Donate",
+        "donate_body": "We are a community project. We rely on support from people like you to make it possible. If you enjoy using hivegame, please consider supporting us by donating.",
+        "buy_title": "Buy the game",
+        "buy_body": "The computer is only half of it. Ready to take your skills to the table? Get your own copy and challenge a friend."
+    },
+    "live": {
+        "whc": "WHC",
+        "whc_count": "World Hive Championship games",
+        "live_count": "Live games"
+    },
+    "community": {
+        "news": "News",
+        "previous": "Previous news",
+        "next": "Next news",
+        "team_cup": "Team Cup 2027",
+        "team_cup_body": "The competition kicks off in January! Ready to put your teamwork, strategy, and skills to the test? Gather your friends, build your dream team, and get ready for the challenge!",
+        "find_team": "Find team",
+        "sign_up": "Sign up",
+        "join_hivegame": "Join HiveGame.com",
+        "join_world": "Join World Hive Community",
+        "counts_soon": "Online and member counts: coming soon",
+        "join": "Join Community",
+        "players": "Players",
+        "online_only": "Online only",
+        "top_only": "Top rated only",
+        "none": "None",
+        "nobody": "Nobody to show.",
+        "message": "Message"
+    },
+    "learn": {
+        "analysis": "Analysis board",
+        "analysis_hint": "Try out moves and study positions.",
+        "tutorial": "Tutorial",
+        "tutorial_hint": "Learn to play Hive one board at a time.",
+        "puzzles": "Puzzles",
+        "soon": "Coming soon."
+    }
+}

@@ -16,6 +16,9 @@ pub use crate::hooks::history_nav::PlayHistoryNavigation;
 pub fn HistoryButton(
     action: PlayHistoryNavigation,
     #[prop(optional)] post_action: Option<Callback<()>>,
+    /// The thin arrows of the phone screens.
+    #[prop(optional)]
+    chevrons: bool,
 ) -> impl IntoView {
     let i18n = use_i18n();
     let game_state = expect_context::<GameStateStore>();
@@ -39,6 +42,16 @@ pub fn HistoryButton(
         PlayHistoryNavigation::Last => icondata_ai::AiFastForwardFilled,
         PlayHistoryNavigation::Next => icondata_ai::AiStepForwardFilled,
         PlayHistoryNavigation::Previous => icondata_ai::AiStepBackwardFilled,
+    };
+    let icon = if chevrons {
+        match action {
+            PlayHistoryNavigation::First => icondata_lu::LuChevronFirst,
+            PlayHistoryNavigation::Last => icondata_lu::LuChevronLast,
+            PlayHistoryNavigation::Next => icondata_lu::LuChevronRight,
+            PlayHistoryNavigation::Previous => icondata_lu::LuChevronLeft,
+        }
+    } else {
+        icon
     };
     let label = move || match action {
         PlayHistoryNavigation::First => t_string!(i18n, game.history_navigation.first),

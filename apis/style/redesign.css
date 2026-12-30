@@ -1,0 +1,419 @@
+@font-face {
+  font-family: "Poppins";
+  src: url("/assets/fonts/redesign/poppins-latin-400-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Poppins";
+  src: url("/assets/fonts/redesign/poppins-latin-500-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Poppins";
+  src: url("/assets/fonts/redesign/poppins-latin-600-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/assets/fonts/redesign/inter-latin-600-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  --hg-background: oklch(0.965 0.004 85);
+  --hg-card: oklch(1 0 0);
+  --hg-popover: oklch(1 0 0);
+  --hg-foreground: oklch(0.24 0.01 60);
+  --hg-border: oklch(0 0 0 / 0.09);
+  --hg-muted: oklch(0.93 0.005 85);
+  --hg-background-hover: oklch(0.975 0.003 85);
+  --hg-board: oklch(0.94 0.012 80);
+  --hg-heading: oklch(0.2 0.01 60);
+  --hg-subtle: oklch(0.5 0.01 60);
+  --hg-primary: oklch(0.46 0.2 293);
+  --hg-primary-foreground: oklch(1 0 0);
+  --hg-success: oklch(0.76 0.2 150);
+  --hg-success-foreground: oklch(0.16 0.006 55);
+  --hg-ring: oklch(0.46 0.2 293);
+  --hg-logo: oklch(0.56 0.012 285);
+}
+
+.dark {
+  --hg-background: #0c0a09;
+  --hg-card: #0a0807;
+  --hg-popover: #0c0a09;
+  --hg-foreground: #ffffff;
+  --hg-border: #27272a;
+  --hg-muted: #27272a;
+  --hg-background-hover: #100e0c;
+  --hg-board: #100e0c;
+  --hg-heading: #d4d4d4;
+  --hg-subtle: #9ca3af;
+  --hg-primary: #6d28d9;
+  --hg-success: #00c23a;
+  --hg-success-foreground: #0c0a09;
+  --hg-ring: #6d28d9;
+  --hg-logo: oklch(0.93 0.015 90);
+}
+
+@theme inline {
+  --color-background: var(--hg-background);
+  --color-card: var(--hg-card);
+  --color-popover: var(--hg-popover);
+  --color-foreground: var(--hg-foreground);
+  --color-border: var(--hg-border);
+  --color-background-hover: var(--hg-background-hover);
+  --color-board: var(--hg-board);
+  --color-muted: var(--hg-muted);
+  --color-muted-foreground: var(--hg-subtle);
+  --color-heading: var(--hg-heading);
+  --color-primary: var(--hg-primary);
+  --color-primary-foreground: var(--hg-primary-foreground);
+  --color-success: var(--hg-success);
+  --color-success-foreground: var(--hg-success-foreground);
+  --color-ring: var(--hg-ring);
+  --color-logo: var(--hg-logo);
+  --font-body: "Poppins", system-ui, sans-serif;
+  --font-heading: "Inter", system-ui, sans-serif;
+}
+
+@utility type-caption {
+  font-family: var(--font-body);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+}
+
+@utility type-chip {
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+@utility type-micro {
+  font-family: var(--font-body);
+  font-size: 10px;
+  line-height: 12.5px;
+  font-weight: 400;
+}
+
+@utility type-small {
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+@utility type-body {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 19.25px;
+  font-weight: 500;
+}
+
+@utility type-title {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 600;
+}
+
+@utility type-tab {
+  font-family: var(--font-body);
+  font-size: 9px;
+  line-height: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 639px) {
+  [data-app-header] .ui-dropdown-menu.ui-notification-dropdown-menu {
+    top: calc(50px + env(safe-area-inset-top));
+  }
+}
+
+html:has(dialog[data-sheet][open]) {
+  overflow: hidden;
+}
+
+.ui-switch {
+  position: relative;
+  display: inline-flex;
+  width: 46px;
+  height: 24px;
+  flex-shrink: 0;
+  cursor: pointer;
+  align-items: center;
+  border-radius: 9999px;
+  background: var(--hg-muted);
+  padding: 2px;
+  transition: background-color 150ms;
+}
+
+.ui-switch[aria-checked="true"] {
+  background: var(--hg-primary);
+}
+
+.ui-switch > span {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #ffffff;
+  transition: transform 150ms;
+}
+
+.ui-switch[aria-checked="true"] > span {
+  transform: translateX(22px);
+}
+
+.ui-range {
+  width: 100%;
+  accent-color: var(--hg-primary);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.toast-in {
+  animation: toast-in 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-in {
+    animation: none;
+  }
+}
+
+/* Older controls rendered inside redesigned pages take on the new tokens.
+   Unlayered on purpose, so it wins over their own component classes. */
+.hg-skin :is(.ui-panel, .ui-page-card) {
+  border-color: var(--hg-border);
+  border-radius: 6px;
+  background: var(--hg-card);
+}
+
+.hg-skin .ui-panel-header {
+  border-color: var(--hg-border);
+}
+
+.hg-skin :is(.ui-setting-group, .ui-empty-state) {
+  border-color: var(--hg-border);
+  background: transparent;
+}
+
+.hg-skin :is(.ui-field-input, .ui-field-select, .ui-field-textarea) {
+  border-color: var(--hg-border);
+  background: var(--hg-background);
+  color: var(--hg-foreground);
+}
+
+.hg-skin :is(.ui-button-primary, .ui-button-success, .ui-segmented-active) {
+  background: var(--hg-primary);
+  color: var(--hg-primary-foreground);
+}
+
+.hg-skin .ui-chat-bubble {
+  border-color: var(--hg-border);
+  box-shadow: none;
+}
+
+.hg-skin .ui-chat-bubble-other {
+  background: var(--hg-muted);
+  color: var(--hg-foreground);
+}
+
+.hg-skin .ui-chat-bubble-own {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--hg-primary) 28%, var(--hg-card));
+  color: var(--hg-foreground);
+}
+
+.hg-skin .ui-chat-composer {
+  border-color: var(--hg-border);
+}
+
+.hg-skin .ui-choice-active {
+  border-color: transparent;
+  background: var(--hg-primary);
+}
+
+.hg-skin .ui-text-link {
+  color: var(--hg-ring);
+}
+
+.hg-skin :is(input, textarea):focus {
+  border-color: var(--hg-ring);
+  --tw-ring-color: var(--hg-ring);
+}
+
+/* Panels that float over the board. */
+:root {
+  --hg-glass: rgb(255 255 255 / 0.82);
+  --hg-glass-border: rgb(0 0 0 / 0.1);
+  --hg-turn: #1d7a17;
+  --hg-speed-bullet: #bae6fd;
+  --hg-speed-blitz: #fbcfe8;
+  --hg-speed-rapid: #fde68a;
+  --hg-speed-classic: #ddd6fe;
+  --hg-speed-correspondence: #bbf7d0;
+}
+
+.dark {
+  --hg-glass: rgb(25 25 26 / 0.72);
+  --hg-glass-border: rgb(25 25 26 / 0.8);
+  --hg-turn: #176613;
+}
+
+@utility glass {
+  background: var(--hg-glass);
+  border: 1px solid var(--hg-glass-border);
+  box-shadow: 0 6px 4px rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(6px);
+}
+
+.hg-board-screen [data-annotation-toolbar] {
+  bottom: calc(150px + env(safe-area-inset-bottom));
+}
+
+/* The old move buttons, floating. */
+.hg-nav-row button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 10px;
+  border: 1px solid var(--hg-glass-border);
+  background: var(--hg-glass);
+  color: var(--hg-foreground);
+  box-shadow: 0 6px 4px rgb(0 0 0 / 0.25);
+}
+
+.hg-nav-row button:disabled {
+  opacity: 0.4;
+}
+
+.glass .ui-switch:not([aria-checked="true"]) {
+  background: #343435;
+}
+
+.hg-nav-row button svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* The phone board screens have no header to clear. */
+.ui-board-page-surface:has(.hg-board-screen) {
+  padding-top: 0;
+}
+
+.hg-next-games .ui-next-game-button {
+  display: inline-flex;
+  height: 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--hg-glass-border);
+  background: var(--hg-glass);
+  color: var(--hg-foreground);
+  pointer-events: auto;
+}
+
+:root {
+  --hg-avatar-face: oklch(0.96 0.008 85);
+  --hg-avatar-ink: oklch(0.28 0.01 60);
+  --hg-avatar-1: oklch(0.55 0.09 25);
+  --hg-avatar-2: oklch(0.55 0.08 65);
+  --hg-avatar-3: oklch(0.55 0.07 110);
+  --hg-avatar-4: oklch(0.55 0.08 155);
+  --hg-avatar-5: oklch(0.55 0.07 205);
+  --hg-avatar-6: oklch(0.55 0.09 255);
+  --hg-avatar-7: oklch(0.55 0.1 305);
+  --hg-avatar-8: oklch(0.55 0.1 355);
+}
+
+/* Two of these share a track, so only the thumbs take the pointer. */
+.hg-range-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+
+.hg-range-thumb::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 1px solid var(--hg-border);
+  background: #ffffff;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.hg-range-thumb::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 1px solid var(--hg-border);
+  background: #ffffff;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+:root {
+  --hg-menu-bar: rgb(0 0 0 / 0.06);
+}
+
+.dark {
+  --hg-menu-bar: #161617;
+}
+
+:root {
+  --hg-share-white: #f3e9d2;
+  --hg-share-draw: #a3a3a3;
+  --hg-share-black: #000000;
+}
+
+.ui-modal-panel:has(.hg-skin) {
+  border-color: var(--hg-border);
+  border-radius: 12px;
+  background: var(--hg-popover);
+  color: var(--hg-foreground);
+}
+
+/* The old challenge forms, until they are rebuilt. */
+.hg-skin .peer:checked ~ div {
+  background-color: var(--hg-primary);
+}
+
+.hg-skin input[type="range"] {
+  accent-color: var(--hg-primary);
+}
+
+.hg-skin :is(.ui-choice-inactive, .ui-button-secondary) {
+  border-color: var(--hg-border);
+  background: var(--hg-muted);
+  color: var(--hg-foreground);
+}

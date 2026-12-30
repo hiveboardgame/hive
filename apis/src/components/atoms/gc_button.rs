@@ -53,12 +53,20 @@ pub fn ConfirmButton(
     user_id: Uuid,
     #[prop(optional, into)] hidden: Signal<bool>,
 ) -> impl IntoView {
+    let game_state = expect_context::<GameStateStore>();
+    let on_confirm = Callback::new(move |control| game_state.send_game_control(control, user_id));
+    view! { <GameControlButton game_control on_confirm hidden /> }
+}
+
+#[component]
+pub fn GameControlButton(
+    game_control: GameControl,
+    on_confirm: Callback<GameControl>,
+    #[prop(optional, into)] hidden: Signal<bool>,
+) -> impl IntoView {
     let i18n = use_i18n();
     let game_state = expect_context::<GameStateStore>();
     let game_control_pending = game_state.game_control_pending();
-    let game_response = game_state.game_response();
-    let state = game_state.state();
-    let turn = Memo::new(move |_| state.with(|state| state.turn as i32));
     let (icon, title) = get_icon_and_title(game_control);
     let color = game_control.color();
     let is_clicked = RwSignal::new(false);
@@ -72,7 +80,7 @@ pub fn ConfirmButton(
     let onclick_confirm = move |_| {
         if is_clicked() {
             (stop.get_value())();
-            game_state.send_game_control(game_control, user_id);
+            on_confirm.run(game_control);
             is_clicked.update(|v| *v = false);
         } else {
             is_clicked.set(true);
@@ -94,8 +102,64 @@ pub fn ConfirmButton(
         _ => false,
     };
 
-    let disabled = move || {
-        let game_control = game_control;
+    let disabled = use_game_control_disabled(game_control);
+
+    let class = move || {
+        let state = if is_clicked() {
+            GAME_CONTROL_ACCEPT_CLASS
+        } else if pending(game_control) {
+            "bg-pillbug-teal text-white"
+        } else if disabled.get() {
+            "text-gray-500 dark:text-gray-400"
+        } else {
+            "text-gray-800 hover:bg-grasshopper-green hover:text-white dark:text-gray-100"
+        };
+        with_class(GAME_CONTROL_ICON_BASE_CLASS, format!("relative {state}"))
+    };
+
+    view! {
+        <div class=move || {
+            if hidden() { "relative hidden" } else { "relative inline-flex items-center gap-1" }
+        }>
+            <button
+                title=title
+                on:click=onclick_confirm
+                disabled=move || disabled.get()
+                class=class
+            >
+                <Icon icon />
+            </button>
+            <Show when=is_clicked>
+                <button
+                    title=move || t_string!(i18n, common.cancel)
+                    on:click=cancel
+                    class="ui-game-control-button ui-button-danger"
+                >
+                    <Icon icon=icondata_io::IoCloseSharp />
+                </button>
+            </Show>
+        </div>
+    }
+}
+
+/// Whether the rules of this game currently rule the control out.
+pub fn use_game_control_disabled(game_control: GameControl) -> Memo<bool> {
+    let game_state = expect_context::<GameStateStore>();
+    let game_control_pending = game_state.game_control_pending();
+    let game_response = game_state.game_response();
+    let state = game_state.state();
+    let color = game_control.color();
+    Memo::new(move |_| {
+        let turn = state.with(|state| state.turn as i32);
+        let pending = move |control: GameControl| match game_control_pending.get() {
+            Some(GameControl::DrawOffer(gc_color)) => {
+                color == gc_color && matches!(control, GameControl::DrawOffer(_))
+            }
+            Some(GameControl::TakebackRequest(gc_color)) => {
+                color == gc_color && matches!(control, GameControl::TakebackRequest(_))
+            }
+            _ => false,
+        };
         let begun_tournament_resignation = matches!(game_control, GameControl::Resign(_))
             && game_response.with(|response| {
                 response.as_ref().is_some_and(|game| {
@@ -114,7 +178,7 @@ pub fn ConfirmButton(
             })
         });
         let allowed_on_turn = resumed_move_opening_turn.map_or_else(
-            || game_control.allowed_on_turn(turn()),
+            || game_control.allowed_on_turn(turn),
             |turn| match game_control {
                 GameControl::Abort(_) => false,
                 GameControl::TakebackRequest(_) => turn > 0,
@@ -128,42 +192,10 @@ pub fn ConfirmButton(
         } else {
             true
         }
-    };
-
-    let class = move || {
-        let state = if is_clicked() {
-            GAME_CONTROL_ACCEPT_CLASS
-        } else if pending(game_control) {
-            "bg-pillbug-teal text-white"
-        } else if disabled() {
-            "text-gray-500 dark:text-gray-400"
-        } else {
-            "text-gray-800 hover:bg-grasshopper-green hover:text-white dark:text-gray-100"
-        };
-        with_class(GAME_CONTROL_ICON_BASE_CLASS, format!("relative {state}"))
-    };
-
-    view! {
-        <div class=move || {
-            if hidden() { "relative hidden" } else { "relative inline-flex items-center gap-1" }
-        }>
-            <button title=title on:click=onclick_confirm disabled=disabled class=class>
-                <Icon icon />
-            </button>
-            <Show when=is_clicked>
-                <button
-                    title=move || t_string!(i18n, common.cancel)
-                    on:click=cancel
-                    class="ui-game-control-button ui-button-danger"
-                >
-                    <Icon icon=icondata_io::IoCloseSharp />
-                </button>
-            </Show>
-        </div>
-    }
+    })
 }
 
-fn get_icon_and_title(
+pub(crate) fn get_icon_and_title(
     game_control: GameControl,
 ) -> (&'static icondata_core::IconData, impl Fn() -> String + Copy) {
     let i18n = use_i18n();

@@ -115,7 +115,9 @@ pub(crate) use password::{
 };
 pub use piece_paint::{resolve_piece_paint, BugHref, DotsHref, PiecePaint, ShadowHref, TileHref};
 pub use piece_type::PieceType;
-pub(crate) use profile_flags::{flag_emoji, FLAG_CODES};
+#[cfg(feature = "ssr")]
+pub(crate) use profile_flags::is_profile_flag;
+pub(crate) use profile_flags::{flag_emoji, EXTRA_FLAGS, FLAG_CODES};
 pub use project_links::{
     CONTRIBUTING_URL,
     GEN42_URL,
@@ -161,6 +163,7 @@ pub use standings_score::{
 };
 pub use svg_pos::{hex_height, hex_width, position_from_svg, tile_width, SvgPos, PIECE_SCALE};
 pub(crate) use time_control::{
+    compact_realtime_clock,
     format_compact_duration,
     format_time_control,
     format_tournament_clock,

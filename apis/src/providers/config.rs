@@ -15,7 +15,7 @@ use crate::{
 };
 use codee::{binary::MsgpackSerdeCodec, string::Base64};
 use leptos::prelude::*;
-use leptos_use::{use_cookie_with_options, SameSite, UseCookieOptions};
+use leptos_use::{use_cookie_with_options, use_preferred_dark, SameSite, UseCookieOptions};
 use serde::{Deserialize, Serialize};
 use shared_types::GameSpeed;
 use std::collections::HashMap;
@@ -98,6 +98,9 @@ pub struct ConfigOpts {
     pub stack_number_style: StackNumberStyle,
     #[serde(default)]
     pub animation_speed: AnimationSpeed,
+    // Appended last: the cookie is positional MessagePack.
+    #[serde(default)]
+    pub follow_system_theme: bool,
 }
 
 impl Default for ConfigOpts {
@@ -122,6 +125,7 @@ impl Default for ConfigOpts {
             show_reserve_counts: false,
             stack_number_style: StackNumberStyle::default(),
             animation_speed: AnimationSpeed::default(),
+            follow_system_theme: false,
         }
     }
 }
@@ -180,6 +184,22 @@ impl Config {
     }
 }
 
+// `prefers_dark` stays the single thing the app reads; following the system
+// only keeps it up to date, so SSR still gets the right class from the cookie.
+fn follow_system_theme(config: Signal<ConfigOpts>, set_cookie: WriteSignal<Option<ConfigOpts>>) {
+    let system_dark = use_preferred_dark();
+    Effect::new(move |_| {
+        let dark = system_dark.get();
+        if config.with(|c| c.follow_system_theme && c.prefers_dark != dark) {
+            set_cookie.update(|cookie| {
+                if let Some(cookie) = cookie {
+                    cookie.prefers_dark = dark;
+                }
+            });
+        }
+    });
+}
+
 pub fn provide_config() {
     let (cookie, set_cookie) = use_cookie_with_options::<ConfigOpts, Base64<MsgpackSerdeCodec>>(
         USER_CONFIG_COOKIE,
@@ -191,6 +211,7 @@ pub fn provide_config() {
             .path("/"),
     );
     let cookie = Signal::derive(move || cookie().unwrap_or_default());
+    follow_system_theme(cookie, set_cookie);
     provide_context(Config(cookie, set_cookie));
 }
 
@@ -349,6 +370,7 @@ mod tests {
                 show_reserve_counts: true,
                 stack_number_style: StackNumberStyle::Hexes,
                 animation_speed: AnimationSpeed::Off,
+                follow_system_theme: false,
             }
         );
     }

@@ -9,7 +9,6 @@ use crate::{
         analysis::analysis_view,
         external_link::ExternalLink,
         forgot_password::ForgotPassword,
-        home::Home,
         login::Login,
         messages::MessagesPage,
         profile_view::{archive_view, profile_tab_view, profile_view, ProfileMe, ProfileTab},
@@ -28,6 +27,7 @@ use crate::{
         tournament::{tournament_browse_view, tournament_creation_view, TournamentRoutes},
         tournament_create::TournamentCreationKind,
         tournaments::{LegacyTournamentsRedirect, MineTournamentsRedirect, TournamentBrowseView},
+        tutorial_site::TutorialSitePage,
     },
     providers::{
         challenges::provide_challenges,
@@ -53,6 +53,7 @@ use crate::{
         AuthContext,
         AuthIdentity,
     },
+    redesign::pages::{community::Community, home::Home, learn::Learn},
     responses::TournamentCategory,
 };
 use leptos::prelude::*;
@@ -230,6 +231,8 @@ pub fn App() -> impl IntoView {
                             path=path!("/challenge/:nanoid")
                             view=game_route(GamePage::Challenge)
                         />
+                        <Route path=path!("/community") view=Community />
+                        <Route path=path!("/learn") view=Learn />
                         <Route path=path!("/analysis") view=analysis_view() />
                         <Route path=path!("/analysis/:nanoid") view=analysis_view() />
                         <ProtectedRoute
@@ -395,6 +398,11 @@ pub fn App() -> impl IntoView {
                             view=content_route(ContentPage::Resources)
                         />
                         <Route path=path!("/tutorial") view=content_route(ContentPage::Tutorial) />
+                        <Route
+                            path=path!("/tutorial/page-preview")
+                            ssr=leptos_router::SsrMode::Async
+                            view=|| view! { <TutorialSitePage /> }
+                        />
                         <Route
                             path=path!("/rules_summary")
                             view=content_route(ContentPage::RulesSummary)

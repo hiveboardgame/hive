@@ -6,8 +6,12 @@ use crate::{
         chat::{Chat, ChatSessionToken},
         AuthIdentity,
     },
+    redesign::primitives::{
+        button::{button_class, Button, ButtonSize, ButtonVariant},
+        sheet::Sheet,
+    },
 };
-use leptos::{html::Dialog, prelude::*};
+use leptos::{either::Either, html::Dialog, prelude::*};
 use uuid::Uuid;
 
 #[derive(Clone, Copy)]
@@ -17,12 +21,16 @@ struct BlockRequest {
 }
 
 #[component]
-pub fn BlockToggleButton(blocked_user_id: Uuid) -> impl IntoView {
+pub fn BlockToggleButton(
+    blocked_user_id: Uuid,
+    #[prop(optional)] redesigned: bool,
+) -> impl IntoView {
     let chat = expect_context::<Chat>();
     let is_blocked = Signal::derive(move || chat.is_blocked_user(&blocked_user_id));
     let i18n = use_i18n();
     let error = RwSignal::new(false);
     let dialog_ref = NodeRef::<Dialog>::new();
+    let confirm_open = RwSignal::new(false);
     let action = Action::new(move |request: &BlockRequest| {
         let request = *request;
         async move {
@@ -74,6 +82,8 @@ pub fn BlockToggleButton(blocked_user_id: Uuid) -> impl IntoView {
                 blocked: false,
                 session,
             });
+        } else if redesigned {
+            confirm_open.set(true);
         } else if let Some(dialog) = dialog_ref.get_untracked() {
             let _ = dialog.show_modal();
         }
@@ -88,6 +98,7 @@ pub fn BlockToggleButton(blocked_user_id: Uuid) -> impl IntoView {
         if let Some(dialog) = dialog_ref.get_untracked() {
             dialog.close();
         }
+        confirm_open.set(false);
         error.set(false);
         action.dispatch(BlockRequest {
             blocked: true,
@@ -114,7 +125,15 @@ pub fn BlockToggleButton(blocked_user_id: Uuid) -> impl IntoView {
                             type="button"
                             disabled=true
                             aria-busy="true"
-                            class="ui-button ui-button-secondary ui-button-sm"
+                            class=if redesigned {
+                                button_class(
+                                    ButtonVariant::Outline,
+                                    ButtonSize::Default,
+                                    "px-3 h-8 type-small",
+                                )
+                            } else {
+                                "ui-button ui-button-secondary ui-button-sm".to_string()
+                            }
                         >
                             {t!(i18n, common.loading)}
                         </button>
@@ -128,14 +147,26 @@ pub fn BlockToggleButton(blocked_user_id: Uuid) -> impl IntoView {
                     disabled=pending
                     aria-busy=move || pending.get().to_string()
                     class=move || {
-                        format!(
-                            "ui-button ui-button-sm {}",
-                            if is_blocked.get() {
-                                "ui-button-secondary"
-                            } else {
-                                "ui-button-danger"
-                            },
-                        )
+                        if redesigned {
+                            button_class(
+                                ButtonVariant::Outline,
+                                ButtonSize::Default,
+                                if is_blocked.get() {
+                                    "px-3 h-8 type-small"
+                                } else {
+                                    "px-3 h-8 type-small text-red-500 dark:text-red-400"
+                                },
+                            )
+                        } else {
+                            format!(
+                                "ui-button ui-button-sm {}",
+                                if is_blocked.get() {
+                                    "ui-button-secondary"
+                                } else {
+                                    "ui-button-danger"
+                                },
+                            )
+                        }
                     }
                 >
                     {button_label}
@@ -145,40 +176,76 @@ pub fn BlockToggleButton(blocked_user_id: Uuid) -> impl IntoView {
                         {move || t_string!(i18n, messages.errors.block_mute_failed)}
                     </span>
                 </Show>
-                <Modal dialog_el=dialog_ref aria_labelledby="block-dialog-title">
-                    <div class="px-5 pb-5 space-y-4 max-w-md w-[90vw]">
-                        <div>
-                            <h2
-                                id="block-dialog-title"
-                                class="text-lg font-bold text-gray-900 dark:text-gray-100"
+                {if redesigned {
+                    Either::Left(
+                        view! {
+                            <Sheet
+                                open=confirm_open
+                                title=move || t_string!(i18n, messages.block_dialog.title)
+                                close_label=move || t_string!(i18n, common.close)
                             >
-                                {t!(i18n, messages.block_dialog.title)}
-                            </h2>
-                            <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
-                                {t!(i18n, messages.block_dialog.body)}
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap gap-2 justify-end">
-                            <form method="dialog">
-                                <button
-                                    type="submit"
-                                    class="ui-button ui-button-secondary ui-button-sm"
-                                >
-                                    {t!(i18n, common.cancel)}
-                                </button>
-                            </form>
-                            <button
-                                type="button"
-                                on:click=on_confirm_block
-                                disabled=pending
-                                aria-busy=move || pending.get().to_string()
-                                class="ui-button ui-button-danger ui-button-sm"
-                            >
-                                {t!(i18n, messages.block_dialog.confirm)}
-                            </button>
-                        </div>
-                    </div>
-                </Modal>
+                                <p class="type-small text-muted-foreground">
+                                    {move || t_string!(i18n, messages.block_dialog.body)}
+                                </p>
+                                <div class="flex gap-2">
+                                    <Button
+                                        variant=ButtonVariant::Outline
+                                        class="flex-1"
+                                        on:click=move |_| confirm_open.set(false)
+                                    >
+                                        {move || t_string!(i18n, common.cancel)}
+                                    </Button>
+                                    <Button
+                                        class="flex-1 text-white bg-red-600 hover:bg-red-700"
+                                        attr:disabled=pending
+                                        on:click=on_confirm_block
+                                    >
+                                        {move || t_string!(i18n, messages.block_dialog.confirm)}
+                                    </Button>
+                                </div>
+                            </Sheet>
+                        },
+                    )
+                } else {
+                    Either::Right(
+                        view! {
+                            <Modal dialog_el=dialog_ref aria_labelledby="block-dialog-title">
+                                <div class="px-5 pb-5 space-y-4 max-w-md w-[90vw]">
+                                    <div>
+                                        <h2
+                                            id="block-dialog-title"
+                                            class="text-lg font-bold text-gray-900 dark:text-gray-100"
+                                        >
+                                            {t!(i18n, messages.block_dialog.title)}
+                                        </h2>
+                                        <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                                            {t!(i18n, messages.block_dialog.body)}
+                                        </p>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2 justify-end">
+                                        <form method="dialog">
+                                            <button
+                                                type="submit"
+                                                class="ui-button ui-button-secondary ui-button-sm"
+                                            >
+                                                {t!(i18n, common.cancel)}
+                                            </button>
+                                        </form>
+                                        <button
+                                            type="button"
+                                            on:click=on_confirm_block
+                                            disabled=pending
+                                            aria-busy=move || pending.get().to_string()
+                                            class="ui-button ui-button-danger ui-button-sm"
+                                        >
+                                            {t!(i18n, messages.block_dialog.confirm)}
+                                        </button>
+                                    </div>
+                                </div>
+                            </Modal>
+                        },
+                    )
+                }}
             </Show>
         </Show>
     }

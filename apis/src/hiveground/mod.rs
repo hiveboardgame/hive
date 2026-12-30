@@ -4,6 +4,7 @@ mod build;
 mod config;
 mod drag;
 mod flight;
+mod grid;
 mod hex_grid;
 mod history;
 mod interaction;
@@ -27,7 +28,11 @@ pub use animation::{
     ReserveSlot,
     Waypoint,
 };
-pub use app_interaction::{analysis_hiveground_interaction, live_hiveground_interaction};
+pub use app_interaction::{
+    analysis_hiveground_interaction,
+    live_hiveground_interaction,
+    tutorial_hiveground_interaction,
+};
 pub use build::{
     build_board_render_model,
     build_reserve_render_model,
@@ -38,6 +43,7 @@ pub use build::{
 pub use config::ReserveLayout;
 pub use drag::PieceDrag;
 pub use flight::{MoveAnimation, ReserveView, ScreenFrame, ShownFlight};
+pub use grid::grid_positions;
 pub use hex_grid::{
     grid_cell_inset,
     grid_cells_path,

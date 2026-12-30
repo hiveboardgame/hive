@@ -1,15 +1,12 @@
 use super::{
-    account::Account,
     admin::Admin,
     admin_push_metrics::AdminPushMetrics,
     admin_telemetry::AdminTelemetry,
     analysis::AnalysisRoute,
     challenge_view::ChallengeView,
-    config::Config,
     faq::Faq,
     information::{Information, InformationPage},
     messages::{render_messages, MessagesPage},
-    notifications::Notifications,
     play::Play,
     puzzles::Puzzles,
     register::Register,
@@ -19,7 +16,10 @@ use super::{
     top_players::{TopBots, TopPlayers},
     tutorial::Tutorial,
 };
-use crate::components::organisms::dropdowns::chat::ChatDropdown;
+use crate::{
+    components::organisms::dropdowns::chat::ChatDropdown,
+    redesign::pages::settings::{AccountSettings, GameSettings},
+};
 use leptos::prelude::*;
 use shared_types::GameId;
 #[cfg(feature = "split-routes")]
@@ -196,9 +196,9 @@ pub(crate) enum MemberPage {
 #[cfg_attr(feature = "split-routes", leptos::lazy)]
 fn render_member(page: MemberPage) -> AnyView {
     match page {
-        MemberPage::Account => view! { <Account /> }.into_any(),
-        MemberPage::Preferences => view! { <Config /> }.into_any(),
-        MemberPage::Notifications => view! { <Notifications /> }.into_any(),
+        MemberPage::Account => view! { <AccountSettings /> }.into_any(),
+        MemberPage::Preferences => view! { <GameSettings /> }.into_any(),
+        MemberPage::Notifications => view! { <AccountSettings /> }.into_any(),
         MemberPage::Messages(page) => render_messages(page),
     }
 }

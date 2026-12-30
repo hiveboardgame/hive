@@ -3,7 +3,7 @@ use crate::{
     components::molecules::modal::Modal,
     i18n::*,
     providers::{
-        analysis::{AnalysisContext, LoadError},
+        analysis::{AnalysisContext, AnalysisStore, LoadError},
         game_state::GameStateStore,
     },
 };
@@ -73,23 +73,25 @@ pub fn DownloadTree() -> impl IntoView {
     let i18n = use_i18n();
     let analysis = expect_context::<AnalysisContext>().store;
 
-    let download = move |_| {
-        let Ok(tree_json) = analysis.to_json() else {
-            logging::log!("Couldn't serialize analysis");
-            return;
-        };
-
-        if let Err(error) = blob_and_filename(tree_json)
-            .and_then(|(blob, filename)| download_blob(&blob, &filename))
-        {
-            logging::error!("Couldn't download analysis: {error:?}");
-        }
-    };
+    let download = move |_| download_analysis(analysis);
 
     view! {
         <button on:click=download class=BUTTON_CLASS>
             {t!(i18n, common.save)}
         </button>
+    }
+}
+
+pub fn download_analysis(analysis: AnalysisStore) {
+    let Ok(tree_json) = analysis.to_json() else {
+        logging::log!("Couldn't serialize analysis");
+        return;
+    };
+
+    if let Err(error) =
+        blob_and_filename(tree_json).and_then(|(blob, filename)| download_blob(&blob, &filename))
+    {
+        logging::error!("Couldn't download analysis: {error:?}");
     }
 }
 

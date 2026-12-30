@@ -12,7 +12,7 @@ use crate::{
     },
     hooks::{
         install_nudge::use_install_nudge_active,
-        reload_on_new_release::use_reload_on_new_release,
+        reload_on_new_release::{use_reload_on_new_release, UpdateAvailable},
         site_footer::SiteFooter,
         sync_user_locale::use_sync_user_locale,
         web_push_nav_listener::use_web_push_nav_listener,
@@ -30,12 +30,17 @@ use crate::{
         UpdateNotifier,
         FRESH_WINDOW_SECS,
     },
+    redesign::{
+        routes::{has_phone_board, is_redesigned},
+        sections::bottom_nav::BottomNav,
+    },
 };
 use cfg_if::cfg_if;
 use chrono::Utc;
 use hive_lib::GameControl;
 use leptos::prelude::*;
 use leptos_meta::*;
+use leptos_router::hooks::use_location;
 use leptos_use::{use_interval_fn, use_media_query, use_window_focus, utils::Pausable};
 
 cfg_if! { if #[cfg(not(feature = "ssr"))] {
@@ -56,6 +61,8 @@ pub struct ControlsSignal {
 pub struct OrientationSignal {
     pub orientation_vertical: Signal<bool>,
     pub height_lock: RwSignal<Option<f64>>,
+    /// Portrait and below Tailwind's `sm`: where the new board layouts apply.
+    pub phone: Signal<bool>,
 }
 
 #[component]
@@ -70,12 +77,24 @@ pub fn BaseLayout(children: ChildrenFn) -> impl IntoView {
     let mut refocus = expect_context::<RefocusSignal>();
     let update_notifier = expect_context::<UpdateNotifier>();
     let orientation_vertical = use_media_query("(orientation: portrait), (max-width: 640px)");
+    let phone = use_media_query("(orientation: portrait) and (max-width: 639px)");
     provide_context(OrientationSignal {
+        phone,
         orientation_vertical,
         height_lock: RwSignal::new(None),
     });
     use_sync_user_locale();
     let update_available = use_reload_on_new_release();
+    provide_context(UpdateAvailable(update_available));
+    let pathname = use_location().pathname;
+    let redesigned_page = Memo::new(move |_| pathname.with(|path| is_redesigned(path)));
+    // The bottom bar is there too, so nudges have to clear it.
+    let has_bottom_bar =
+        Memo::new(move |_| redesigned_page.get() || pathname.with(|path| path == "/tournaments"));
+    let board_page = Memo::new(move |_| pathname.with(|path| has_phone_board(path)));
+    // The tutorial frames a page without scripts, so it never hydrates: show the
+    // server's markup, without the chrome around it.
+    let page_preview = Memo::new(move |_| pathname.with(|path| path == "/tutorial/page-preview"));
     use_web_push_nav_listener();
     use_web_push_reconcile();
     let install_nudge_active = use_install_nudge_active();
@@ -226,21 +245,37 @@ pub fn BaseLayout(children: ChildrenFn) -> impl IntoView {
         <Body />
         <TileDefinitions />
         <HexGridDefinitions />
-        <p role="status" class="my-8 mx-auto text-center" class:hidden=move || hydrated.get()>
+        <p
+            role="status"
+            class="my-8 mx-auto text-center"
+            class:hidden=move || hydrated.get() || page_preview.get()
+        >
             {t!(i18n, common.loading)}
         </p>
         <div class=move || {
-            let display = if hydrated.get() { "flex" } else { "hidden" };
+            let display = if hydrated.get() || page_preview.get() { "flex" } else { "hidden" };
             format!(
                 "flex-col w-full min-h-screen standalone:min-h-[var(--app-height)] text-xs sm:text-sm touch-manipulation ui-app-background {display}",
             )
         }>
-            <Header update_available />
+            <Show when=move || !redesigned_page.get() && !page_preview.get()>
+                // The phone board screens have no header. CSS, so SSR renders the same.
+                <div class=move || { if board_page.get() { "max-sm:portrait:hidden" } else { "" } }>
+                    <Header update_available />
+                </div>
+            </Show>
             <Alert />
-            <InstallNudge active=install_nudge_active />
-            <WebPushNudge install_nudge_active=install_nudge_active />
+            // Not redesigned yet, but reached from the bottom bar, which must not vanish.
+            <Show when=move || pathname.with(|path| path == "/tournaments")>
+                <div class="order-last lg:hidden h-[63px] shrink-0"></div>
+                <div class="lg:hidden font-body text-foreground">
+                    <BottomNav />
+                </div>
+            </Show>
+            <InstallNudge active=install_nudge_active redesigned=has_bottom_bar />
+            <WebPushNudge install_nudge_active=install_nudge_active redesigned=has_bottom_bar />
             <TournamentReadyPopup ready_signal=update_notifier.tournament_ready />
-            <Show when=move || ws_ready() != ConnectionReadyState::Open>
+            <Show when=move || { !page_preview.get() && ws_ready() != ConnectionReadyState::Open }>
                 <div class="flex absolute top-1/2 left-1/2 gap-2 items-center -translate-x-1/2 -translate-y-1/2 z-[60]">
                     <div class="rounded-full border-t-2 border-b-2 border-blue-500 animate-spin size-10"></div>
                     <div class="text-lg font-bold text-ladybug-red">

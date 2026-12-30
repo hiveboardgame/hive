@@ -323,7 +323,7 @@ fn reserve_display_stacks(
     let reserve = reserve_board.reserve(options.reserve_color, state.game_type);
     let mut stacks = Vec::new();
 
-    for (bug, position) in reserve_slots(&reserve, options.alignment) {
+    for (bug, position) in reserve_slots(&reserve, state.game_type, options.alignment) {
         if let Some(piece_strings) = reserve.get(&bug) {
             let pieces = piece_strings
                 .iter()
@@ -347,18 +347,59 @@ fn reserve_display_stacks(
     stacks
 }
 
+const FIXED_ROW_ORDER: [Bug; 8] = [
+    Bug::Queen,
+    Bug::Spider,
+    Bug::Beetle,
+    Bug::Grasshopper,
+    Bug::Ant,
+    Bug::Ladybug,
+    Bug::Mosquito,
+    Bug::Pillbug,
+];
+
+fn in_game(bug: Bug, game_type: GameType) -> bool {
+    match bug {
+        Bug::Ladybug => matches!(
+            game_type,
+            GameType::L | GameType::ML | GameType::LP | GameType::MLP
+        ),
+        Bug::Mosquito => matches!(
+            game_type,
+            GameType::M | GameType::ML | GameType::MP | GameType::MLP
+        ),
+        Bug::Pillbug => matches!(
+            game_type,
+            GameType::P | GameType::LP | GameType::MP | GameType::MLP
+        ),
+        _ => true,
+    }
+}
+
 fn reserve_slots(
     reserve: &HashMap<Bug, Vec<String>>,
+    game_type: GameType,
     alignment: ReserveLayout,
 ) -> Vec<(Bug, Position)> {
     let mut slot_index = 0;
     let mut slots = Vec::new();
-    for bug in Bug::all() {
+    let bugs = if matches!(
+        alignment,
+        ReserveLayout::FixedRow | ReserveLayout::Overlapped
+    ) {
+        FIXED_ROW_ORDER
+            .into_iter()
+            .filter(|bug| in_game(*bug, game_type))
+            .collect()
+    } else {
+        Bug::all().to_vec()
+    };
+    for bug in bugs {
         let has_display_stack = reserve.contains_key(&bug);
         if has_display_stack {
             slots.push((bug, reserve_position_for_slot(slot_index, alignment)));
         }
-        if has_display_stack || alignment == ReserveLayout::DoubleRow {
+        if has_display_stack || alignment != ReserveLayout::SingleRow {
             slot_index += 1;
         }
     }
@@ -374,7 +415,7 @@ pub fn reserve_slot_position(
 ) -> Option<(Position, usize)> {
     let reserve = board.reserve(color, game_type);
     let level = reserve.get(&bug)?.len().checked_sub(1)?;
-    reserve_slots(&reserve, alignment)
+    reserve_slots(&reserve, game_type, alignment)
         .into_iter()
         .find_map(|(slot_bug, position)| (slot_bug == bug).then_some((position, level)))
 }
@@ -636,7 +677,7 @@ fn reserve_piece_active(state: &State, interactivity: &ReserveInteractivity, pie
 }
 
 fn reserve_position_for_slot(slot_index: i32, alignment: ReserveLayout) -> Position {
-    if alignment == ReserveLayout::SingleRow {
+    if alignment != ReserveLayout::DoubleRow {
         Position::new(slot_index, 0)
     } else {
         Position::new(

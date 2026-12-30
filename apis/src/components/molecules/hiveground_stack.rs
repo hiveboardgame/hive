@@ -10,6 +10,7 @@ use crate::{
         PieceShadow,
         RenderLayer,
         RenderLayerKind,
+        ReserveLayout,
     },
     providers::{annotations::AnnotationsSignal, Config},
 };
@@ -45,6 +46,15 @@ pub fn HivegroundStack(
 pub const BADGE_OFFSET_X: f32 = -21.0;
 pub const BADGE_OFFSET_Y: f32 = -19.0;
 pub const BADGE_HALF_EXTENT: f32 = 10.0;
+/// A packed row's badges move to the side that stays uncovered.
+pub fn badge_offset(layout: ReserveLayout) -> (f32, f32) {
+    let x = match layout {
+        ReserveLayout::Overlapped => -BADGE_OFFSET_X,
+        _ => BADGE_OFFSET_X,
+    };
+    (x, BADGE_OFFSET_Y)
+}
+
 const BADGE_CIRCLE_RADIUS: &str = "8";
 const BADGE_HEX_POINTS: &str = "0,-10 8.7,-5 8.7,5 0,10 -8.7,5 -8.7,-5";
 const BADGE_STROKE_WIDTH: &str = "0.8";
@@ -152,11 +162,12 @@ pub fn StackCountHitArea(
     paint: Memo<HivegroundPaint>,
     interaction: HivegroundInteraction,
     badge_scale: f32,
+    layout: Option<ReserveLayout>,
 ) -> impl IntoView {
     let has_badge = Memo::new(move |_| layers.with(|layers| is_stack(layers)));
     let transform = move || {
         let numbered = layers.with(|layers| numbered_pieces(layers, false).pop())?;
-        let (x, y) = badge_center(position, &numbered, paint, interaction);
+        let (x, y) = badge_center(position, &numbered, paint, interaction, layout);
         Some(format!("translate({x},{y})"))
     };
     let annotations = use_context::<AnnotationsSignal>();
@@ -207,6 +218,7 @@ fn badge_center(
     numbered: &NumberedPiece,
     paint: Memo<HivegroundPaint>,
     interaction: HivegroundInteraction,
+    layout: Option<ReserveLayout>,
 ) -> (f32, f32) {
     let level = display_level(
         numbered.base_level,
@@ -215,7 +227,11 @@ fn badge_center(
     );
     let three_d = paint.with(|paint| paint.piece(numbered.piece, numbered.shadow).three_d);
     let (x, y) = SvgPos::center_for_level(position, level, three_d);
-    (x + BADGE_OFFSET_X, y + BADGE_OFFSET_Y)
+    let Some(layout) = layout else {
+        return (x + BADGE_OFFSET_X, y + BADGE_OFFSET_Y);
+    };
+    let (offset_x, offset_y) = badge_offset(layout);
+    (x + layout.shift(position) + offset_x, y + offset_y)
 }
 
 #[component]
@@ -226,6 +242,7 @@ pub fn StackCountBadge(
     interaction: HivegroundInteraction,
     badge_scale: f32,
     layers_by_position: Memo<LayersByPosition>,
+    layout: Option<ReserveLayout>,
 ) -> impl IntoView {
     let Config(config, _) = expect_context();
     view! {
@@ -252,7 +269,7 @@ pub fn StackCountBadge(
                 })
                 .into_iter()
                 .map(|numbered| {
-                    let (x, y) = badge_center(position, &numbered, paint, interaction);
+                    let (x, y) = badge_center(position, &numbered, paint, interaction, layout);
                     let palette = badge_palette(numbered.piece.color());
                     view! {
                         <g

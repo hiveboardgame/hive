@@ -35,6 +35,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "archive",
             "notifications",
             "messages",
+            "redesign",
         ])?
         .parse_options(options);
 

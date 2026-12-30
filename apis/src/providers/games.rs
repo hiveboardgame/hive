@@ -11,11 +11,13 @@ use std::{
     cmp::Ordering,
     collections::{BinaryHeap, HashMap, HashSet},
 };
+use uuid::Uuid;
 
 #[derive(Clone, Debug, Copy)]
 pub struct GamesSignal {
     pub own: RwSignal<OwnGames>,
     pub live: RwSignal<LiveGames>,
+    pub ongoing: RwSignal<OngoingGames>,
     user: Signal<Option<AccountResponse>>,
     /// Own/urgent game IDs touched since `begin_resync`, preserved when
     /// `urgent_snapshot_apply` merges the lobby snapshot.
@@ -27,6 +29,7 @@ impl GamesSignal {
         Self {
             own: RwSignal::new(OwnGames::new()),
             live: RwSignal::new(LiveGames::new()),
+            ongoing: RwSignal::new(OngoingGames::default()),
             user,
             own_resync_dirty: StoredValue::new(HashSet::new()),
         }
@@ -115,6 +118,7 @@ impl GamesSignal {
     }
 
     fn own_games_insert(&mut self, game: GameResponse, mark_dirty: bool, force_next: bool) {
+        self.ongoing.update(|ongoing| ongoing.insert(game.clone()));
         if mark_dirty {
             self.own_resync_dirty.update_value(|d| {
                 d.insert(game.game_id.clone());
@@ -215,6 +219,11 @@ impl GamesSignal {
     }
 
     pub fn own_games_remove(&mut self, game_id: &GameId) {
+        self.ongoing.update(|ongoing| ongoing.remove(game_id));
+        self.own_games_move_sent(game_id);
+    }
+
+    pub fn own_games_move_sent(&mut self, game_id: &GameId) {
         self.own_resync_dirty.update_value(|d| {
             d.insert(game_id.clone());
         });
@@ -303,6 +312,68 @@ impl GamesSignal {
         // End this resync window after the authoritative snapshot has been
         // merged with locally dirty updates.
         self.own_resync_dirty.update_value(|d| d.clear());
+    }
+}
+
+/// Every unfinished game of the user. `own` only holds the ones waiting for a move.
+#[derive(Clone, Debug, Default)]
+pub struct OngoingGames {
+    games: HashMap<GameId, GameResponse>,
+    touched_while_loading: HashSet<GameId>,
+    owner: Option<Uuid>,
+    loaded: bool,
+}
+
+impl OngoingGames {
+    pub fn games(&self) -> impl Iterator<Item = &GameResponse> {
+        self.games.values()
+    }
+
+    pub fn is_loaded(&self) -> bool {
+        self.loaded
+    }
+
+    pub fn begin_load(&mut self, owner: Option<Uuid>) {
+        self.touched_while_loading.clear();
+        if self.owner != owner {
+            self.owner = owner;
+            self.loaded = false;
+            self.games.retain(|_, game| {
+                owner == Some(game.white_player.uid) || owner == Some(game.black_player.uid)
+            });
+        }
+    }
+
+    pub fn finish_load(&mut self, owner: Uuid, fetched: Vec<GameResponse>, is_complete: bool) {
+        if self.owner != Some(owner) {
+            return;
+        }
+        if is_complete {
+            let fetched_ids: HashSet<&GameId> = fetched.iter().map(|game| &game.game_id).collect();
+            let touched = &self.touched_while_loading;
+            self.games
+                .retain(|id, _| fetched_ids.contains(id) || touched.contains(id));
+        }
+        for game in fetched {
+            if !self.touched_while_loading.contains(&game.game_id) {
+                self.games.insert(game.game_id.clone(), game);
+            }
+        }
+        self.loaded = true;
+    }
+
+    fn insert(&mut self, game: GameResponse) {
+        self.touched_while_loading.insert(game.game_id.clone());
+        if game.finished {
+            self.games.remove(&game.game_id);
+        } else {
+            self.games.insert(game.game_id.clone(), game);
+        }
+    }
+
+    fn remove(&mut self, game_id: &GameId) {
+        self.touched_while_loading.insert(game_id.clone());
+        self.games.remove(game_id);
     }
 }
 

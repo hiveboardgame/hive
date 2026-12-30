@@ -6,12 +6,16 @@ use crate::{
         AuthIdentity,
     },
     pwa,
+    redesign::primitives::{button::Button, toast::Toast},
 };
 use leptos::{prelude::*, task::spawn_local};
 use leptos_router::hooks::use_location;
 
 #[component]
-pub fn WebPushNudge(install_nudge_active: RwSignal<bool>) -> impl IntoView {
+pub fn WebPushNudge(
+    install_nudge_active: RwSignal<bool>,
+    #[prop(optional, into)] redesigned: Signal<bool>,
+) -> impl IntoView {
     let auth = expect_context::<AuthContext>();
     let game_response = expect_context::<GameStateStore>().game_response();
     let pathname = use_location().pathname;
@@ -81,48 +85,94 @@ pub fn WebPushNudge(install_nudge_active: RwSignal<bool>) -> impl IntoView {
         dismissed.set(true);
     };
 
+    let enable_label = move || {
+        if busy.get() {
+            t_string!(i18n, notifications.nudge.enabling)
+        } else {
+            t_string!(i18n, common.enable)
+        }
+    };
     view! {
         <Show when=show>
-            <div class="flex fixed inset-x-2 bottom-2 z-50 gap-3 items-center p-3 mx-auto w-auto max-w-md text-sm sm:right-4 sm:inset-x-auto sm:left-auto ui-panel">
-                <div class="flex-1 min-w-0">
-                    <p class="font-semibold text-gray-900 dark:text-gray-100">
-                        {t!(i18n, notifications.nudge.title)}
-                    </p>
-                    <p class="text-gray-700 dark:text-gray-300">
-                        {t!(i18n, notifications.nudge.body_before_link)}
-                        <a href="/notifications" class="ui-text-link">
-                            {t!(i18n, notifications.nudge.link)}
-                        </a> {t!(i18n, notifications.nudge.body_after_link)}
-                    </p>
+            <Show
+                when=move || redesigned.get()
+                fallback=move || {
+                    view! {
+                        <div class="flex fixed inset-x-2 bottom-2 z-50 gap-3 items-center p-3 mx-auto w-auto max-w-md text-sm sm:right-4 sm:inset-x-auto sm:left-auto ui-panel">
+                            <div class="flex-1 min-w-0">
+                                <p class="font-semibold text-gray-900 dark:text-gray-100">
+                                    {t!(i18n, notifications.nudge.title)}
+                                </p>
+                                <p class="text-gray-700 dark:text-gray-300">
+                                    {t!(i18n, notifications.nudge.body_before_link)}
+                                    <a href="/notifications?sheet=push" class="ui-text-link">
+                                        {t!(i18n, notifications.nudge.link)}
+                                    </a> {t!(i18n, notifications.nudge.body_after_link)}
+                                </p>
+                                <Show when=move || error.with(Option::is_some)>
+                                    <p class="mt-1 ui-field-error">
+                                        {move || {
+                                            error
+                                                .with(|error| {
+                                                    error.as_ref().map(|error| error.message(i18n))
+                                                })
+                                        }}
+                                    </p>
+                                </Show>
+                            </div>
+                            <button
+                                class="ui-button ui-button-primary ui-button-sm"
+                                disabled=busy
+                                on:click=enable
+                            >
+                                {move || {
+                                    if busy.get() {
+                                        t_string!(i18n, notifications.nudge.enabling)
+                                    } else {
+                                        t_string!(i18n, common.enable)
+                                    }
+                                }}
+                            </button>
+                            <button
+                                class="ui-button ui-button-ghost ui-button-icon-sm"
+                                aria-label=move || t_string!(i18n, common.dismiss).to_string()
+                                on:click=dismiss
+                            >
+                                "×"
+                            </button>
+                        </div>
+                    }
+                }
+            >
+                <Toast
+                    title=move || t_string!(i18n, notifications.nudge.title)
+                    close_label=move || t_string!(i18n, common.dismiss)
+                    on_close=move |()| {
+                        pwa::dismiss_nudge();
+                        dismissed.set(true);
+                    }
+                    action=move || {
+                        view! {
+                            <Button attr:disabled=move || busy.get() on:click=enable>
+                                {enable_label}
+                            </Button>
+                        }
+                    }
+                >
+                    {t!(i18n, notifications.nudge.body_before_link)}
+                    <a href="/notifications?sheet=push" class="underline">
+                        {t!(i18n, notifications.nudge.link)}
+                    </a>
+                    {t!(i18n, notifications.nudge.body_after_link)}
                     <Show when=move || error.with(Option::is_some)>
-                        <p class="mt-1 ui-field-error">
+                        <p class="mt-1 text-red-600">
                             {move || {
                                 error.with(|error| error.as_ref().map(|error| error.message(i18n)))
                             }}
                         </p>
                     </Show>
-                </div>
-                <button
-                    class="ui-button ui-button-primary ui-button-sm"
-                    disabled=busy
-                    on:click=enable
-                >
-                    {move || {
-                        if busy.get() {
-                            t_string!(i18n, notifications.nudge.enabling)
-                        } else {
-                            t_string!(i18n, common.enable)
-                        }
-                    }}
-                </button>
-                <button
-                    class="ui-button ui-button-ghost ui-button-icon-sm"
-                    aria-label=move || t_string!(i18n, common.dismiss).to_string()
-                    on:click=dismiss
-                >
-                    "×"
-                </button>
-            </div>
+                </Toast>
+            </Show>
         </Show>
     }
 }

@@ -8,6 +8,7 @@ use web_sys::{js_sys::Array, Blob};
 use crate::{
     common::download_blob,
     providers::game_state::{GameStateStore, GameStateStoreFields},
+    redesign::primitives::button::{Button, ButtonVariant},
     responses::{GameResponse, UserResponse},
 };
 
@@ -43,6 +44,36 @@ pub fn DownloadPgn(
                 <Icon icon=icondata_ai::AiDownloadOutlined attr:class="py-1 size-7" />
             </button>
         </Show>
+    }
+}
+
+#[component]
+pub fn DownloadPgnAction(
+    game: StoredValue<GameResponse>,
+    #[prop(into)] label: TextProp,
+    #[prop(into)] class: String,
+    /// A disk instead of the download arrow.
+    #[prop(optional)]
+    save_icon: bool,
+) -> impl IntoView {
+    let icon = if save_icon {
+        icondata_lu::LuSave
+    } else {
+        icondata_lu::LuDownload
+    };
+    let download = move |_| {
+        if let Err(error) = game
+            .with_value(blob_and_filename)
+            .and_then(|(blob, filename)| download_blob(&blob, &filename))
+        {
+            logging::error!("Couldn't download PGN: {error:?}");
+        }
+    };
+    view! {
+        <Button variant=ButtonVariant::Outline class on:click=download>
+            <Icon icon attr:class="size-4" />
+            {move || label.get()}
+        </Button>
     }
 }
 

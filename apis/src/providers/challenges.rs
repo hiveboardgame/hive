@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 #[derive(Clone, Debug, Copy)]
 pub struct ChallengeStateSignal {
     pub signal: RwSignal<ChallengeState>,
+    pub loaded: RwSignal<bool>,
     /// IDs touched by `add_one`/`remove` since the last `begin_resync`. Consulted
     /// by `snapshot_apply` so an incremental update that arrived while the
     /// server was building the snapshot is never overwritten by the older
@@ -24,6 +25,7 @@ impl ChallengeStateSignal {
     pub fn new() -> Self {
         Self {
             signal: RwSignal::new(ChallengeState::new()),
+            loaded: RwSignal::new(false),
             resync_dirty: StoredValue::new(HashSet::new()),
         }
     }
@@ -79,6 +81,7 @@ impl ChallengeStateSignal {
             );
         });
         self.resync_dirty.update_value(|d| d.clear());
+        self.loaded.set(true);
     }
 }
 

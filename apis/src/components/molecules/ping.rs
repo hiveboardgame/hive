@@ -9,7 +9,7 @@ use leptos::prelude::*;
 use leptos_icons::*;
 
 #[component]
-pub fn Ping() -> impl IntoView {
+pub fn Ping(#[prop(optional)] redesigned: bool) -> impl IntoView {
     let i18n = use_i18n();
     let websocket = expect_context::<WebsocketContext>();
     let ping = expect_context::<PingContext>();
@@ -17,7 +17,13 @@ pub fn Ping() -> impl IntoView {
     let connected =
         move || ping.is_fresh.get() && websocket.ready_state.get() == ConnectionReadyState::Open;
     let status_class = move || {
-        if connected() {
+        if redesigned {
+            if connected() {
+                "flex gap-2 items-center px-2 h-11 type-body text-muted-foreground"
+            } else {
+                "flex gap-2 items-center px-2 h-11 type-body text-red-500"
+            }
+        } else if connected() {
             "ui-dropdown-status ui-dropdown-status-ok"
         } else {
             "ui-dropdown-status ui-dropdown-status-danger"

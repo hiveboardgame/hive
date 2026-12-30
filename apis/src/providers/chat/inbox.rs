@@ -4,7 +4,7 @@ use crate::{
     providers::{websocket::ConnectionReadyState, AuthIdentity},
 };
 use leptos::{prelude::*, task::spawn_local};
-use shared_types::{ChatInboxSnapshot, ConversationKey};
+use shared_types::{ChatInboxSnapshot, ConversationKey, MESSAGE_PREVIEW_CHARS};
 use std::time::Duration;
 
 const INBOX_RETRY_DELAY: Duration = Duration::from_secs(10);
@@ -90,13 +90,19 @@ impl Chat {
         self.catalog_activity.get()
     }
 
-    pub(super) fn publish_catalog_activity(&self, key: &ConversationKey, message_id: i64) {
+    pub(super) fn publish_catalog_activity(
+        &self,
+        key: &ConversationKey,
+        message_id: i64,
+        body: &str,
+    ) {
         if !key.tracks_read_receipts() {
             return;
         }
         self.catalog_activity.set(Some(super::CatalogActivity {
             key: key.clone(),
             message_id,
+            preview: body.chars().take(MESSAGE_PREVIEW_CHARS).collect(),
         }));
     }
 

@@ -16,6 +16,7 @@ pub use chat::{
     chat_inbox_unread_states,
     get_dm_conversations_for_user,
     get_game_channels_for_user,
+    get_latest_announcement,
     get_tournament_channels_for_user,
     get_tournament_thread_data,
     insert_chat_message,

@@ -77,7 +77,7 @@ fn start_text(start: DateTime<Utc>, now: DateTime<Utc>) -> String {
         .to_string()
     }
 }
-fn entrants_text(tournament: &TournamentCardResponse) -> String {
+pub(crate) fn entrants_text(tournament: &TournamentCardResponse) -> String {
     let i18n = use_i18n();
     let players = tournament.players;
     match tournament.summary.progress {
@@ -115,7 +115,10 @@ fn entrants_text(tournament: &TournamentCardResponse) -> String {
         _ => t_string!(i18n, tournaments.row.players_players, players = (players)).to_string(),
     }
 }
-fn lifecycle_text(tournament: &TournamentCardResponse, now: DateTime<Utc>) -> (String, String) {
+pub(crate) fn lifecycle_text(
+    tournament: &TournamentCardResponse,
+    now: DateTime<Utc>,
+) -> (String, String) {
     let i18n = use_i18n();
     let summary = &tournament.summary;
     match &summary.progress {
@@ -219,7 +222,7 @@ fn lifecycle_text(tournament: &TournamentCardResponse, now: DateTime<Utc>) -> (S
         ),
     }
 }
-fn public_entry_text(tournament: &TournamentCardResponse) -> String {
+pub(crate) fn public_entry_text(tournament: &TournamentCardResponse) -> String {
     let i18n = use_i18n();
     let summary = &tournament.summary;
     if !matches!(summary.progress, TournamentCardProgress::Entrants { .. }) {
@@ -265,13 +268,13 @@ pub enum ViewerStatusStyle {
     Owner,
 }
 
-enum ViewerNote {
+pub(crate) enum ViewerNote {
     Text(String),
     Login(String),
     Invited(String),
 }
 
-fn viewer_note(
+pub(crate) fn viewer_note(
     access: Option<TournamentAccessState>,
     invite_only: bool,
     full: bool,

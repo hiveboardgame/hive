@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./redesign.css";
 
 /* Typography plugin via CSS to avoid JS requires */
 @plugin "@tailwindcss/typography";

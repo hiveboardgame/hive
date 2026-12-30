@@ -163,10 +163,13 @@ impl GameResponse {
         .expect("Partial state to be valid, as the full game was")
     }
 
+    pub fn clock_is_held(&self) -> bool {
+        self.game_status == GameStatus::NotStarted
+            || (self.game_start == GameStart::Arena && self.turn < 2)
+    }
+
     pub fn time_left(&self) -> Result<Duration> {
-        let clock_is_held = self.game_status == GameStatus::NotStarted
-            || (self.game_start == GameStart::Arena && self.turn < 2);
-        if clock_is_held {
+        if self.clock_is_held() {
             return Ok(Duration::from_nanos(u64::MAX));
         }
         if self.time_mode == TimeMode::Untimed {
